@@ -48,10 +48,12 @@ function githubPagesSpaFallback(base) {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const base = mode === 'production' ? '/lucid-frontend/' : '/lucid/'
+  const isVercel = Boolean(process.env.VERCEL)
+  const isProduction = mode === 'production'
+  const base = isVercel ? '/' : isProduction ? '/lucid-frontend/' : '/lucid/'
 
   return {
-    plugins: [react(), ...(mode === 'production' ? [githubPagesSpaFallback(base)] : [])],
+    plugins: [react(), ...(isProduction && !isVercel ? [githubPagesSpaFallback(base)] : [])],
     base,
     optimizeDeps: {
       include: ['html2pdf.js'],
