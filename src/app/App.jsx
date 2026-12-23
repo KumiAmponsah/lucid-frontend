@@ -339,7 +339,8 @@ function App() {
         {/* basename matches vite's production base ("/lucid-frontend"), so URLs    */}
           {/* like /lucid-frontend/lucid/bookings resolve to the /lucid/bookings route. */}
           {/* In dev (base "/lucid/") import.meta.env.PROD is false → basename is "".   */}
-        <Router basename={import.meta.env.PROD ? "/lucid-frontend" : ""}>
+        
+        <Router basename={import.meta.env.PROD ? import.meta.env.BASE_URL : ""}>
           {/* ScrollToTop resets scroll position on every route change */}
           <ScrollToTop />
           {/* Layout reads location from Router context — must be inside <Router> */}
