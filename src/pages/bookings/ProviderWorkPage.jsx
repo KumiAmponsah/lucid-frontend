@@ -13,32 +13,27 @@ const caseCreatedAt = record => {
   return Number.isFinite(timestamp) ? timestamp : 0;
 };
 
-const stateLabel = record => ({
-  offer_sent: 'Offer awaiting your response', accepted: 'Accepted · plan work', work_in_progress: 'Work in progress',
-  work_estimate_pending: 'Estimate sent · Client review', estimate_revision_requested: 'Client asked for an estimate change',
-  price_change_pending: 'Work paused · price approval', awaiting_client_approval: 'Bill sent · Client review',
-  awaiting_payment: 'Payment in progress', payment_delayed: 'Payment follow-up', payment_failed: 'Payment failed · follow-up',
-  paid: 'Paid · completion pending', completed: 'Completed', disputed: 'LUCID reviewing a concern', refund_pending: 'LUCID reviewing refund',
-}[record.status] || formatStatus(record.status));
+const STEPS = {
+  offer_sent: ['Offer waiting for your reply', 'Read the job description, then accept or decline.'],
+  accepted: ['Accepted', 'An Inspector will visit first. Please wait for the location.'],
+  inspector_assigned: ['Accepted', 'An Inspector will visit first. Please wait for the location.'],
+  inspection_scheduled: ['Inspection arranged', 'Please wait. Lucidkonnect will send the location after the inspection.'],
+  inspection_reported: ['Inspection complete', 'Lucidkonnect is checking the report. The location comes next.'],
+  provider_dispatched: ['Go to the site', 'Open the job for the address, and meet the Inspector there.'],
+  work_in_progress: ['Work in progress', 'Mark the work complete when you finish.'],
+  work_completed: ['Work complete', 'Lucidkonnect is checking the work and preparing the bill.'],
+};
+const stateLabel = record => STEPS[record.status]?.[0] || formatStatus(record.status);
 
 const Card = ({ record, group }) => {
-  const action = record.status === 'offer_sent' ? 'Review scope and accept or decline with a reason.'
-    : record.status === 'accepted' ? record.approvedWorkEstimate ? 'Start the work after the approved schedule.' : 'Share the work and estimate. Wait for Client approval before starting.'
-      : record.status === 'work_estimate_pending' ? 'Wait for the Client to approve or request a change to your estimate.'
-        : record.status === 'estimate_revision_requested' ? 'Review the Client’s note and send a revised estimate.'
-      : record.status === 'work_in_progress' ? 'Track progress, request approval for changes, or submit your final bill.'
-        : record.status === 'price_change_pending' ? 'Work is paused until the Client responds to the requested change.'
-          : record.status === 'awaiting_client_approval' ? 'Your submitted bill is with the Client for review.'
-            : ['payment_delayed', 'payment_failed'].includes(record.status) ? 'Contact LUCID about the payment status; payout is not released yet.'
-              : record.status === 'paid' ? 'Payment is confirmed. Coordinate completion with the Inspector.'
-                : record.status === 'completed' ? 'View the final case record and receipt.' : 'Open the shared case record for details.';
+  const action = STEPS[record.status]?.[1] || 'Open the job for details.';
   const bill = record.providerBill;
   return <article className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-[#293244] dark:bg-[#1a1f2e] sm:p-6">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold text-gray-950 dark:text-slate-100">{record.service || 'Managed service request'}</h3><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">{stateLabel(record)}</span></div>
-        <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{record.id} · {record.category || 'Service request'}</p>
-        <p className="mt-3 text-sm leading-relaxed text-gray-700 dark:text-slate-300">{record.confirmedScope || record.scope || 'Review the approved service details in this assignment.'}</p>
+        <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{record.reference} · {record.category || 'Service request'}</p>
+        <p className="mt-3 text-sm leading-relaxed text-gray-700 dark:text-slate-300">{record.confirmedScope || record.description || 'Review the approved service details in this assignment.'}</p>
         <div className="mt-4 grid gap-x-6 gap-y-2 text-sm text-gray-600 dark:text-slate-400 sm:grid-cols-2">
           <p><span className="font-medium text-gray-800 dark:text-slate-200">Service area:</span> {record.locationSummary || 'Shared after assignment'}</p>
           {record.preferredDate && <p><span className="font-medium text-gray-800 dark:text-slate-200">Client work window:</span> {[record.preferredDate, record.preferredTime].filter(Boolean).join(' · ')}</p>}
@@ -54,7 +49,7 @@ const Card = ({ record, group }) => {
       <Link to={`/lucid/provider/work/${record.id}`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover">{record.status === 'offer_sent' ? 'Review offer' : group === 'history' ? 'View case' : 'Open work'} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
     </div>
     {record.status === 'offer_sent' && record.inspection && <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm dark:border-blue-900/40 dark:bg-blue-950/20"><p className="font-semibold text-blue-950 dark:text-blue-100">Inspector assessment · {formatStatus(record.inspection.feasibility)}</p><p className="mt-1 text-blue-900 dark:text-blue-200">{record.inspection.findings}</p>{record.inspection.safetyStatus !== 'no_known_concern' && <p className="mt-2 text-amber-900 dark:text-amber-200">Safety: {formatStatus(record.inspection.safetyStatus)}{record.inspection.safetyNotes ? ` · ${record.inspection.safetyNotes}` : ''}</p>}</div>}
-    {record.status === 'offer_sent' && <p className="mt-3 rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600 dark:bg-[#252b3b] dark:text-slate-300">Client name, profile, phone, email, and direct messages are private. Use the LUCID case thread for questions about this offer.</p>}
+    {record.status === 'offer_sent' && <p className="mt-3 rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600 dark:bg-[#252b3b] dark:text-slate-300">Client name, profile, phone, email, and direct messages are private. Use the Lucidkonnect case thread for questions about this offer.</p>}
   </article>;
 };
 
@@ -98,8 +93,8 @@ const ProviderWorkPage = () => {
     const newestCases = [...cases].sort((a, b) => caseCreatedAt(b) - caseCreatedAt(a));
     return {
       offers: newestCases.filter(record => record.status === 'offer_sent'),
-      active: newestCases.filter(record => ['accepted', 'work_estimate_pending', 'estimate_revision_requested', 'work_in_progress', 'price_change_pending', 'paid'].includes(record.status)),
-      action: newestCases.filter(record => ['awaiting_client_approval', 'awaiting_payment', 'payment_delayed', 'payment_failed', 'disputed', 'refund_pending'].includes(record.status)),
+      active: newestCases.filter(record => ['accepted', 'inspector_assigned', 'inspection_scheduled', 'inspection_reported', 'provider_dispatched', 'work_in_progress'].includes(record.status)),
+      action: newestCases.filter(record => ['work_completed', 'awaiting_client_approval', 'awaiting_payment', 'payment_delayed', 'payment_failed', 'disputed', 'refund_pending'].includes(record.status)),
       payouts: newestCases.filter(record => record.providerBill && record.status !== 'completed'),
       history: newestCases.filter(record => ['completed', 'cancelled', 'cancelled_fee_due', 'provider_declined', 'not_feasible'].includes(record.status)),
     };
@@ -114,10 +109,10 @@ const ProviderWorkPage = () => {
       </section>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3"><Link to="/lucid/messages" className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-[#303a4c] dark:bg-[#1a1f2e] dark:text-slate-200 sm:px-4 sm:text-sm"><span className="inline-flex min-w-0 items-center gap-2"><MessageSquareText className="h-4 w-4 shrink-0" />Messages</span><ArrowRight className="h-4 w-4 shrink-0" /></Link><Link to="/lucid/transactions" className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-[#303a4c] dark:bg-[#1a1f2e] dark:text-slate-200 sm:px-4 sm:text-sm"><span className="inline-flex min-w-0 items-center gap-2"><ReceiptText className="h-4 w-4 shrink-0" />Transactions and receipts</span><ArrowRight className="h-4 w-4 shrink-0" /></Link><Link to="/lucid/account/profile" className="col-span-2 flex min-h-12 items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-[#303a4c] dark:bg-[#1a1f2e] dark:text-slate-200 sm:col-span-1 sm:px-4 sm:text-sm"><span className="inline-flex min-w-0 items-center gap-2"><UserRound className="h-4 w-4 shrink-0" />Profile and setup</span><ArrowRight className="h-4 w-4 shrink-0" /></Link></div>
       {loadState === 'loading' && <p role="status" className="rounded-xl bg-white p-6 text-sm text-gray-600 dark:bg-[#1a1f2e] dark:text-slate-300">Loading Provider work…</p>}
-      {loadState === 'error' && <p role="alert" className="rounded-xl bg-red-50 p-5 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">Work could not be loaded. Refresh the page or contact LUCID support.</p>}
+      {loadState === 'error' && <p role="alert" className="rounded-xl bg-red-50 p-5 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">Work could not be loaded. Refresh the page or contact Lucidkonnect support.</p>}
       {loadState === 'ready' && <div className="space-y-6">
-        <Section title="New offers" description="Review the approved scope, Inspector assessment, optional Client budget guidance, and work window before responding." icon={ClipboardCheck} records={groups.offers} group="offers" empty="No Provider offers are waiting for your response." />
-        <Section title="Accepted and active work" description="Share an estimate for Client approval before starting. Request approval for extra work before doing it." icon={CalendarClock} records={groups.active} group="active" empty="Accepted assignments and active jobs will appear here." />
+        <Section title="New offers" description="Read the job description, then accept or decline." icon={ClipboardCheck} records={groups.offers} group="offers" empty="No Provider offers are waiting for your response." />
+        <Section title="Accepted and active work" description="Travel only after Lucidkonnect sends you the location." icon={CalendarClock} records={groups.active} group="active" empty="Accepted assignments and active jobs will appear here." />
         <Section title="Client and payment follow-up" description="Check the bill, payment, or case issue that needs a response. Payout remains pending until payment is confirmed." icon={Clock3} records={groups.action} group="action" empty="No Client response or payment follow-up is needed." />
         <Section title="Open bills and payout status" description="Review submitted work amounts and payout states confirmed by the payment provider." icon={CircleDollarSign} records={groups.payouts} group="payouts" empty="Submitted bills and payout records will appear here." />
         <Section title="Recent work history" description="Review completed, declined, cancelled, or closed assignments." icon={ReceiptText} records={groups.history} group="history" empty="Completed work and past assignment decisions will appear here." />

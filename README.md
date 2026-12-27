@@ -1,6 +1,6 @@
-# LUCID Frontend
+# Lucidkonnect Frontend
 
-LUCID is a React web application for finding local services and coordinating work through LUCID staff and field Inspectors. This repository contains the public website, service catalog, authentication screens, and role-based Client, Service Provider, Inspector, and Admin workspaces. The UI and Supabase authentication boundary are present; most case, messaging, credential, financial, notification, and policy operations still need backend implementation. See the [Supabase implementation guide](docs/backend/BACKEND_WORKFLOW_IMPLEMENTATION_GUIDE.md) and [handoff audit and fix log](docs/backend/HANDOFF_AUDIT_AND_FIX_LOG.md).
+Lucidkonnect is a React web application for finding local services and coordinating work through Lucidkonnect staff and field Inspectors. This repository contains the public website, service catalog, authentication screens, and role-based Client, Service Provider, Inspector, and Admin workspaces. The UI and Supabase authentication boundary are present; most case, messaging, credential, financial, notification, and policy operations still need backend implementation. See the [Supabase implementation guide](docs/backend/BACKEND_WORKFLOW_IMPLEMENTATION_GUIDE.md) and [handoff audit and fix log](docs/backend/HANDOFF_AUDIT_AND_FIX_LOG.md).
 
 ## Run locally
 
@@ -41,7 +41,7 @@ The launch catalog contains four categories and seven services:
 - **Cleaning Services:** Cleaner
 - **Construction & Renovation:** Construction worker, with a construction work-type selection on the request
 
-Clients browse or search the public catalog and submit a service request. LUCID Admin/HR clarifies and may update request details, then assigns an Inspector based on suitability and location. If no Inspector is available, the Client can consent once to proceed without one; Admin can then assign a Provider, who assesses the site and starts the work without another Client step. After completing the work, the Provider submits a final bill. The Client accepts and pays through gateway checkout or rejects the bill with an optional note so the Provider can revise it. Reviews are optional. Clients do not browse Provider profiles or receive Providers' direct contact details.
+Clients browse or search the public catalog and submit a service request. Lucidkonnect Admin/HR clarifies and may update request details, then assigns an Inspector based on suitability and location. If no Inspector is available, the Client can consent once to proceed without one; Admin can then assign a Provider, who assesses the site and starts the work without another Client step. After completing the work, the Provider submits a final bill. The Client accepts and pays through gateway checkout or rejects the bill with an optional note so the Provider can revise it. Reviews are optional. Clients do not browse Provider profiles or receive Providers' direct contact details.
 
 Sign-in uses email and password; the server determines the account role. Public registration is for Clients, Providers, and Inspectors. Admin access is provisioned by IT and must not be self-registered. Provider and Inspector payout setup must use a payment provider's secure onboarding. Client request submission does not collect payment credentials.
 

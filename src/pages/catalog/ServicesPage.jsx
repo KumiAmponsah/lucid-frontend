@@ -181,7 +181,7 @@ const Services = () => {
         {/* Content */}
         <div className="relative z-10 flex flex-col items-center justify-center text-center px-5 py-20" style={{ minHeight: 460 }}>
           <h1 className="text-white text-3xl md:text-5xl font-bold mb-3">
-            Lucid is here for you
+            Lucidkonnect is here for you
           </h1>
           <p className="text-blue-200 text-base md:text-lg mb-8">
             Browse plumbing, electrical, auto mechanic, cleaning, carpentry, construction, and handyman services.

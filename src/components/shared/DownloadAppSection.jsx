@@ -8,11 +8,11 @@ export const DownloadSection = memo(() => (
       <div>
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-blue-200">Local services, coordinated</p>
         <h2 className="mt-3 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">Start with one clear request.</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">LUCID reviews your request, coordinates the right next step, and keeps the service record together through payment.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100 sm:text-base">Lucidkonnect reviews your request, coordinates the right next step, and keeps the service record together through payment.</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <Link to="/lucid/services" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-blue-800 hover:bg-blue-50"><Search size={17} aria-hidden="true"/>Browse services<ArrowRight size={16} aria-hidden="true"/></Link>
-        <Link to="/lucid/signup" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/40 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"><UserRoundPlus size={17} aria-hidden="true"/>Join LUCID</Link>
+        <Link to="/lucid/signup" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/40 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"><UserRoundPlus size={17} aria-hidden="true"/>Join Lucidkonnect</Link>
       </div>
     </div>
   </section>

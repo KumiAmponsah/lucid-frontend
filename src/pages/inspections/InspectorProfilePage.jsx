@@ -9,6 +9,7 @@ import { normalizeCredentialForSave } from '../../utils/catalog/credentialRules.
 import { GHANA_LOCATIONS } from '../../contexts/LocationContext.jsx';
 import { useNotification } from '../../contexts/NotificationContext.jsx';
 import { useWorkflowActor, useWorkflowMode, useWorkflowServices } from '../../contexts/WorkflowModeContext.jsx';
+import { PHONE_ERROR, normalizeGhanaPhone } from '../../utils/validation/contact.js';
 import PayoutSetupPanel from '../../components/finance/PayoutSetupPanel.jsx';
 import { ProfileEditorPageSkeleton } from '../../app/components/RouteSkeletons.jsx';
 
@@ -38,7 +39,7 @@ const InspectorProfilePage = () => {
         const data = result.data;
         setProfile(data);
         setForm({
-          displayName: data.displayName || '',
+          displayName: data.displayName || data.fullName || '',
           homeCity: data.homeCity || '',
           region: data.region || '',
           categories: data.categories || [],
@@ -82,7 +83,7 @@ const InspectorProfilePage = () => {
   const setProfilePhoto = event => {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024) { setError('Choose an image smaller than 8 Ma.'); return; }
+    if (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024) { setError('Choose an image smaller than 8 MB.'); return; }
     const reader = new FileReader();
     reader.onload = () => { const image = new Image(); image.onload = () => { const scale = Math.min(1, 768 / Math.max(image.width, image.height)); const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale)); canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height); const compressed = canvas.toDataURL('image/jpeg', .72); if (compressed.length > 850000) { setError('Choose a smaller photo.'); return; } update('profilePhoto', compressed); }; image.onerror = () => setError('This photo could not be opened.'); image.src = String(reader.result); };
     reader.onerror = () => setError('This photo could not be read.'); reader.readAsDataURL(file);
@@ -90,12 +91,18 @@ const InspectorProfilePage = () => {
 
   const save = async event => {
     event.preventDefault();
+    const phone = normalizeGhanaPhone(form.phone);
+    const problem = !phone ? PHONE_ERROR
+      : !form.serviceIds.length ? 'Choose at least one service you can inspect.'
+        : !form.availableDays.length ? 'Choose at least one day when you are available.'
+          : form.endTime <= form.startTime ? 'The finish time must be later than the start time.' : '';
+    if (problem) { setError(problem); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     setSaving(true);
     setError('');
     const result = await services.profiles.updateInspectorWorkProfile({
       role: actor.role,
       userId: actor.userId,
-      profile: { ...form, email: user?.email || '', credentials: form.credentials.map(normalizeCredentialForSave), qualifications: form.qualifications.split('\n').map(item => item.trim()).filter(Boolean) },
+      profile: { ...form, phone, email: user?.email || '', credentials: form.credentials.map(normalizeCredentialForSave), qualifications: form.qualifications.split('\n').map(item => item.trim()).filter(Boolean) },
     });
     setSaving(false);
     if (result.error) {
@@ -111,15 +118,15 @@ const InspectorProfilePage = () => {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-8 dark:bg-[#0f1117] sm:px-6 sm:py-10">
       <div className="mx-auto max-w-4xl space-y-6">
-        <Link to="/lucid/inspector/visits" className="inline-flex items-center text-sm font-semibold text-primary hover:underline">â† Inspector workspace</Link>
+        <Link to="/lucid/inspector/visits" className="inline-flex items-center text-sm font-semibold text-primary hover:underline">← Inspector workspace</Link>
         <header>
           <p className="text-sm font-semibold uppercase tracking-wide text-primary">Private staff profile</p>
           <h1 className="mt-2 text-3xl font-bold text-gray-950 dark:text-slate-100">Inspector profile and work setup</h1>
-          <p className="mt-2 max-w-2xl text-gray-600 dark:text-slate-400">Keep your service coverage, qualifications, and availability current so LUCID can route suitable inspection requests.</p>
+          <p className="mt-2 max-w-2xl text-gray-600 dark:text-slate-400">Keep your service coverage, qualifications, and availability current so Lucidkonnect can route suitable inspection requests.</p>
         </header>
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-200">{error}</p>}
 
-        {!form ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-gray-600 shadow-sm dark:bg-[#1a1f2e] dark:text-slate-300">Loading Inspector profileâ€¦</p> : profile?.editable ? (
+        {!form ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-gray-600 shadow-sm dark:bg-[#1a1f2e] dark:text-slate-300">Loading Inspector profile…</p> : profile?.editable ? (
           <form onSubmit={save} className="space-y-6">
             <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-[#293244] dark:bg-[#1a1f2e] sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -132,7 +139,7 @@ const InspectorProfilePage = () => {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-[#293244] dark:bg-[#1a1f2e] sm:p-7"><div className="flex items-center gap-3"><UserRound className="h-5 w-5 text-primary"/><h2 className="text-lg font-semibold text-gray-950 dark:text-slate-100">Private identity and contact</h2></div><p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Visible to you and authorized LUCID staff.</p><label className="mt-4 block max-w-md space-y-2 text-sm font-medium">Login email<input readOnly value={user?.email || "Not available"} className={`${fieldClass} cursor-not-allowed bg-gray-50 dark:bg-[#202636]`}/><span className="block text-xs font-normal text-gray-500">Copied from sign-up to your private Admin-visible profile when you save these details. Changing it requires the account security flow.</span></label><div className="mt-4 grid gap-4 sm:grid-cols-[auto_1fr]"><div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-blue-50 text-primary dark:bg-blue-950/40">{form.profilePhoto ? <img src={form.profilePhoto} alt="Your profile" className="h-full w-full object-cover"/> : <UserRound/>}</div><div><label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold dark:border-[#394458]"><ImagePlus size={16}/> {form.profilePhoto ? 'Replace photo' : 'Add profile photo'}<input type="file" accept="image/*" className="sr-only" onChange={setProfilePhoto}/></label>{form.profilePhoto && <button type="button" onClick={() => update('profilePhoto', '')} className="ml-2 min-h-10 px-2 text-sm font-semibold text-red-700 dark:text-red-300">Remove</button>}<div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="block space-y-2 text-sm font-medium">Full name<input required maxLength={120} className={fieldClass} value={form.displayName} onChange={event => update('displayName', event.target.value)} autoComplete="name"/></label><label className="block space-y-2 text-sm font-medium">Phone number<input className={fieldClass} type="tel" value={form.phone} onChange={event => update('phone', event.target.value)} placeholder="Work contact phone" autoComplete="tel"/></label></div></div></div><p className="mt-2 text-xs text-gray-500">Email and phone verification status is shown here when available.</p></section>
+            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-[#293244] dark:bg-[#1a1f2e] sm:p-7"><div className="flex items-center gap-3"><UserRound className="h-5 w-5 text-primary"/><h2 className="text-lg font-semibold text-gray-950 dark:text-slate-100">Private identity and contact</h2></div><p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Visible to you and authorized Lucidkonnect staff.</p><label className="mt-4 block max-w-md space-y-2 text-sm font-medium">Login email<input readOnly value={user?.email || "Not available"} className={`${fieldClass} cursor-not-allowed bg-gray-50 dark:bg-[#202636]`}/><span className="block text-xs font-normal text-gray-500">Copied from sign-up to your private Admin-visible profile when you save these details. Changing it requires the account security flow.</span></label><div className="mt-4 grid gap-4 sm:grid-cols-[auto_1fr]"><div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-blue-50 text-primary dark:bg-blue-950/40">{form.profilePhoto ? <img src={form.profilePhoto} alt="Your profile" className="h-full w-full object-cover"/> : <UserRound/>}</div><div><label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold dark:border-[#394458]"><ImagePlus size={16}/> {form.profilePhoto ? 'Replace photo' : 'Add profile photo'}<input type="file" accept="image/*" className="sr-only" onChange={setProfilePhoto}/></label>{form.profilePhoto && <button type="button" onClick={() => update('profilePhoto', '')} className="ml-2 min-h-10 px-2 text-sm font-semibold text-red-700 dark:text-red-300">Remove</button>}<div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="block space-y-2 text-sm font-medium">Full name<input required maxLength={120} className={fieldClass} value={form.displayName} onChange={event => update('displayName', event.target.value)} autoComplete="name"/></label><label className="block space-y-2 text-sm font-medium">Phone number<input required className={fieldClass} type="tel" inputMode="tel" value={form.phone} onChange={event => update('phone', event.target.value)} placeholder="024 123 4567" autoComplete="tel"/></label></div></div></div><p className="mt-2 text-xs text-gray-500">Email and phone verification status is shown here when available.</p></section>
 
             <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-[#293244] dark:bg-[#1a1f2e] sm:p-7">
               <div className="flex items-center gap-3"><span className="rounded-xl bg-violet-50 p-3 text-violet-700 dark:bg-violet-950/40 dark:text-violet-200"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span><div><h2 className="text-lg font-semibold text-gray-950 dark:text-slate-100">Service categories and qualifications</h2><p className="text-sm text-gray-500 dark:text-slate-400">Select work areas you are prepared to inspect and list relevant qualifications.</p></div></div>
@@ -148,10 +155,10 @@ const InspectorProfilePage = () => {
 
               <PayoutSetupPanel services={services} role={actor.role} userId={actor.userId}/>
 
-            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-gray-500 dark:text-slate-400">Your private staff profile is visible to you and authorized LUCID staff.</p><div className="flex flex-wrap items-center gap-3"><Link to="/lucid/" className="text-sm font-semibold text-gray-600 hover:underline dark:text-slate-300">Skip for now</Link><button type="submit" disabled={saving} className="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Saving work profileâ€¦' : profile.profileComplete ? 'Save work profile' : 'Save and complete work setup'}</button></div></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-gray-500 dark:text-slate-400">Your private staff profile is visible to you and authorized Lucidkonnect staff.</p><div className="flex flex-wrap items-center gap-3"><Link to="/lucid/" className="text-sm font-semibold text-gray-600 hover:underline dark:text-slate-300">Skip for now</Link><button type="submit" disabled={saving} className="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Saving work profile…' : profile.profileComplete ? 'Save work profile' : 'Save and complete work setup'}</button></div></div>
           </form>
         ) : (
-          <section className="rounded-2xl bg-white p-6 shadow-sm dark:bg-[#1a1f2e]"><p className="font-semibold text-gray-900 dark:text-slate-100">Inspector staff profile</p><p className="mt-2 text-sm text-gray-600 dark:text-slate-400">{`${[profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Signed-in Inspector'} ? staff account`}</p><p className="mt-3 text-sm text-gray-600 dark:text-slate-400">Work profile editing is available for your signed-in Inspector account.</p></section>
+          <section className="rounded-2xl bg-white p-6 shadow-sm dark:bg-[#1a1f2e]"><p className="font-semibold text-gray-900 dark:text-slate-100">Inspector staff profile</p><p className="mt-2 text-sm text-gray-600 dark:text-slate-400">{`${profile?.fullName || 'Signed-in Inspector'} · staff account`}</p><p className="mt-3 text-sm text-gray-600 dark:text-slate-400">Work profile editing is not available yet. Lucidkonnect will let you know when you can complete your profile.</p></section>
         )}
       </div>
     </main>

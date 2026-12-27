@@ -219,7 +219,7 @@ const RECRUITMENT_ROLES = [
     role: "Service providers",
     title: "Bring your skills to local jobs",
     description:
-      "Get considered for service requests that match your work and location. Keep job details and client communication in LUCID.",
+      "Get considered for service requests that match your work and location. Keep job details and client communication in Lucidkonnect.",
     icon: Wrench,
     steps: [
       "Set up your work profile and service areas",
@@ -235,12 +235,12 @@ const RECRUITMENT_ROLES = [
     role: "Inspectors",
     title: "Help requests get off to a good start",
     description:
-      "Assess a request on site, clarify the client�s needs, and give LUCID the findings needed to plan the next step.",
+      "Assess a request on site, clarify the client’s needs, and give Lucidkonnect the findings needed to plan the next step.",
     icon: ClipboardCheck,
     steps: [
       "Set up your qualifications and service area",
       "Review assigned requests and assess the site",
-      "Record findings and clarify details through LUCID",
+      "Record findings and clarify details through Lucidkonnect",
     ],
     to: "/lucid/signup?role=inspector",
     cta: "Join as an Inspector",
@@ -255,13 +255,13 @@ const RecruitmentSection = () => (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
       <div className="mx-auto mb-9 max-w-2xl text-center">
         <p className="mb-3 text-sm font-semibold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">
-          Work with LUCID
+          Work with Lucidkonnect
         </p>
         <h2 className="text-3xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
           Good work starts with a clear process
         </h2>
         <p className="mt-3 text-slate-600 dark:text-slate-300">
-          Choose the role that fits you. LUCID coordinates requests,
+          Choose the role that fits you. Lucidkonnect coordinates requests,
           communication, and next steps.
         </p>
       </div>
@@ -318,7 +318,7 @@ const RecruitmentSection = () => (
               <div className="mt-auto flex flex-col gap-3 border-t border-slate-100 pt-5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                 <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  Work updates stay in LUCID
+                  Work updates stay in Lucidkonnect
                 </span>
                 <Link
                   to={to}
@@ -461,7 +461,7 @@ function Home() {
                 animate="visible"
                 transition={{ duration: 0.6, delay: 0.2 }}
               >
-                Tell LUCID what you need. We coordinate a{" "}
+                Tell Lucidkonnect what you need. We coordinate a{" "}
                 <span className="text-orange-600 font-semibold">
                   trusted local provider
                 </span>{" "}

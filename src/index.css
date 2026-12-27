@@ -2,6 +2,10 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
+/* Long words, emails and numbers wrap instead of running out of their card. */
+body { overflow-wrap: break-word; }
+dd { min-width: 0; overflow-wrap: anywhere; }
+
 /* ── Typography ─────────────────────────────────────────────────────────────── */
 /* Plus Jakarta Sans across the whole UI (body + headings).                     */
 body {

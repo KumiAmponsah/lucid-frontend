@@ -1,6 +1,6 @@
 // Application route map and authenticated entry point. Supabase protects workspace actions.
 // ─────────────────────────────────────────────────────────────────────────────
-// App.jsx — Root of the Lucid application
+// App.jsx — Root of the Lucidkonnect application
 //
 // Responsibilities:
 //   1. Wrap the app tree in global context providers, including notifications
@@ -74,10 +74,14 @@ import {
 const Home = lazy(() => import("../pages/public/HomePage.jsx"));
 const About = lazy(() => import("../pages/public/AboutPage.jsx"));
 const HelpSupport = lazy(() => import("../pages/public/HelpSupportPage.jsx"));
+const Terms = lazy(() => import("../pages/public/TermsPage.jsx"));
 
 // Authentication and onboarding
 const Signup = lazy(() => import("../pages/auth/SignUpPage.jsx"));
 const Signin = lazy(() => import("../pages/auth/SignInPage.jsx"));
+const ResetPassword = lazy(
+  () => import("../pages/auth/ResetPasswordPage.jsx"),
+);
 // Service discovery
 const Service = lazy(() => import("../pages/catalog/ServicesPage.jsx"));
 const AllCategories = lazy(
@@ -173,6 +177,15 @@ const INSPECTOR_PROFILE_ACCESS = Object.freeze([
   ...OPERATIONS_STAFF,
 ]);
 
+const CheckingAccount = () => (
+  <main
+    role="status"
+    className="min-h-[45vh] px-4 py-16 text-center text-sm text-gray-600"
+  >
+    Checking your account...
+  </main>
+);
+
 const ProtectedRoute = ({
   children,
   allowedRoles = NO_REQUIRED_ROLES,
@@ -180,16 +193,7 @@ const ProtectedRoute = ({
 }) => {
   const location = useLocation();
   const { user, role, authLoading } = useWorkflowMode();
-  if (authLoading) {
-    return (
-      <main
-        role="status"
-        className="min-h-[45vh] px-4 py-16 text-center text-sm text-gray-600"
-      >
-        Checking your account...
-      </main>
-    );
-  }
+  if (authLoading) return <CheckingAccount />;
   if (!user)
     return <Navigate to="/lucid/signin" replace state={{ from: location }} />;
   const roleMap = {
@@ -216,8 +220,9 @@ const AccountSetupRoute = () => {
 };
 
 const ClientRequestRoute = () => {
-  const { user, role } = useWorkflowMode();
+  const { user, role, authLoading } = useWorkflowMode();
   const location = useLocation();
+  if (authLoading) return <CheckingAccount />;
   if (!user) {
     return <Navigate to="/lucid/signin" replace state={{ from: location }} />;
   }
@@ -284,17 +289,18 @@ function Layout({ children }) {
     "/lucid/bookings", // BookingsPage
     "/lucid/bookings/history", // BookingHistoryPage
     "/lucid/bookings/confirmation", // BookingConfirmation
-    "/lucid/cases", // Client's LUCID-managed request list
+    "/lucid/cases", // Client's Lucidkonnect-managed request list
     "/lucid/account/profile", // UserProfile
     "/lucid/account/profile/edit", // EditProfile
     "/lucid/account/profile/setup", // ProviderProfileSetup
     "/lucid/help", // Help & Support (public, shell hidden)
     "/lucid/account/client-profile", // ClientProfile
     "/lucid/admin", // Admin Dashboard
-    "/lucid/staff/operations", // LUCID operations queue
+    "/lucid/staff/operations", // Lucidkonnect operations queue
     "/lucid/inspector/visits", // Inspector visit list
     "/lucid/signin", // Sign-in page (public, shell hidden)
     "/lucid/signup", // Sign-up page (public, shell hidden)
+    "/lucid/update-password", // Password reset (public, shell hidden)
   ];
 
   // Prefix-based hide — catches full-screen dynamic routes. Provider-profile
@@ -305,9 +311,11 @@ function Layout({ children }) {
     "/lucid/bookings/request/", // Managed service request — category/service route
   ];
 
-  const isAuthRoute = ["/lucid/signin", "/lucid/signup"].includes(
-    location.pathname,
-  );
+  const isAuthRoute = [
+    "/lucid/signin",
+    "/lucid/signup",
+    "/lucid/update-password",
+  ].includes(location.pathname);
 
   const shouldHideLayout =
     hideNavAndFooterExact.includes(location.pathname) ||
@@ -368,6 +376,12 @@ function App() {
                   {/* Login. ProtectedRoute redirects here when session is missing. */}
 
                   <Route
+                    path="/lucid/update-password"
+                    element={withFallback(<ResetPassword />, AuthPageSkeleton)}
+                  />
+                  {/* Request a reset link, or set a new password after opening it. */}
+
+                  <Route
                     path="/lucid/about"
                     element={withFallback(<About />, ContentPageSkeleton)}
                   />
@@ -378,6 +392,12 @@ function App() {
                     element={withFallback(<HelpSupport />, ContentPageSkeleton)}
                   />
                   {/* Help & support — FAQs, contact form. */}
+
+                  <Route
+                    path="/lucid/terms/:role?"
+                    element={withFallback(<Terms />, ContentPageSkeleton)}
+                  />
+                  {/* Terms for clients, providers and inspectors. */}
 
                   {/* Admin Dashboard - Only accessible by admin users */}
                   <Route
@@ -605,7 +625,7 @@ function App() {
 
                   {/* Client requests and managed cases. */}
 
-                  {/* LUCID-managed intake. This stores no provider ID and is client-only. */}
+                  {/* Lucidkonnect-managed intake. This stores no provider ID and is client-only. */}
                   <Route
                     path="/lucid/bookings/request/:category/:service"
                     element={<ClientRequestRoute />}

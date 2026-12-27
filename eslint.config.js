@@ -32,6 +32,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['vite.config.js', 'tests/**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     // Context modules intentionally export provider components alongside hooks.
     files: ['src/contexts/*.jsx', 'src/dev/*.jsx'],
     rules: {

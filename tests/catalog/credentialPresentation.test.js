@@ -19,7 +19,7 @@ test('credential preference ranks matching suitable candidates but never filters
 });
 
 test('client credential projection reveals only the relevant verified title and badge', () => {
-  assert.deepEqual(projectClientCredential(verified, 'electrical'), { title: 'CTVET National Proficiency II', badge: 'Verified by LUCID' });
+  assert.deepEqual(projectClientCredential(verified, 'electrical'), { title: 'CTVET National Proficiency II', badge: 'Verified by Lucidkonnect' });
   assert.equal(projectClientCredential({ ...verified, serviceId: 'plumbing' }, 'electrical'), null);
 });
 

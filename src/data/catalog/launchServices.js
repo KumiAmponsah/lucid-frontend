@@ -51,6 +51,9 @@ export const LAUNCH_SERVICES = LAUNCH_CATEGORIES.flatMap(category =>
   category.services.map(service => ({ ...service, categoryId: category.id, categorySlug: category.slug, categoryName: category.name }))
 );
 
+export const getCategoryNameForService = serviceName =>
+  LAUNCH_SERVICES.find(service => service.name === serviceName)?.categoryName ?? null;
+
 export const getLaunchService = (categorySlug, serviceSlug) =>
   LAUNCH_CATEGORIES.find(category => category.slug === categorySlug)?.services.find(service => service.slug === serviceSlug) ?? null;
 
@@ -90,7 +93,7 @@ export const buildLaunchSuggestions = rawQuery => {
 };
 export const validateLaunchServiceRequest = ({ serviceId, constructionWorkTypeId = '', preferVerifiedCredential = false }) => {
   const service = LAUNCH_SERVICES.find(item => item.id === serviceId);
-  if (!service) return { valid: false, error: 'Choose an active LUCID launch service.' };
+  if (!service) return { valid: false, error: 'Choose an active Lucidkonnect launch service.' };
   if (service.id === 'construction-worker' && !service.workTypes.some(type => type.id === constructionWorkTypeId)) {
     return { valid: false, error: 'Choose a valid construction work type.' };
   }

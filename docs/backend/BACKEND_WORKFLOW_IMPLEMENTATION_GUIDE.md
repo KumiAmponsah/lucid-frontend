@@ -1,4 +1,4 @@
-# LUCID Supabase backend implementation guide
+# Lucidkonnect Supabase backend implementation guide
 
 **Audience:** backend engineer implementing the React frontend services.
 **Status:** handoff specification; no production Supabase deployment or payment gateway is connected.
@@ -10,7 +10,7 @@ This guide defines the frontend's current role and service boundaries, the agree
 
 1. Public visitors can search and browse service categories and service details. Clients can submit requests after sign-in. Providers and Inspectors may browse but cannot request a service; route them to Client account creation.
 2. Sign-in accepts email and password only. Determine role from server-owned profile/staff membership. Public registration supports Client, Provider, and Inspector only. Admin credentials and role membership are issued by IT; never expose Admin registration or role selection.
-3. Provider identity and contact fields stay private from Clients. Admin can see all account details. Inspectors and Providers can edit their own private and work profiles. Exact client address/access notes are shared only with the Client, authorized LUCID staff and assigned workers as the workflow requires.
+3. Provider identity and contact fields stay private from Clients. Admin can see all account details. Inspectors and Providers can edit their own private and work profiles. Exact client address/access notes are shared only with the Client, authorized Lucidkonnect staff and assigned workers as the workflow requires.
 4. A Client may give an optional, non-binding expected price range as context. It is not a promise, quote, cap or accepted price. There are no payment details on the request form.
 5. Admin assigns an Inspector based on category, service location, availability/capacity and proximity. Admin can extend search or choose another suitable Inspector. If none is suitable, Client consent to proceed without an Inspector is recorded once. Admin may then assign a Provider; the Provider assesses the site and starts work without another Client form. Notify the Client that no Inspector is assigned.
 6. Provider can start agreed work without a quote/estimate submission. After completing the work, Provider submits the final bill (line items and optional note). Client accepts and pays through gateway checkout, or rejects with an optional note. Rejection creates a negotiation/revision loop with the Provider; Inspector approval is not a prerequisite. Keep every revision immutable and auditable.
@@ -86,7 +86,7 @@ Create configurable, administrator-managed `credential_types` (stable ID, displa
 
 Keep the `credential-evidence` Supabase Storage bucket private. The account holder may upload only to an unpredictable object key under their own folder; validate MIME type, byte size and ownership server-side. Never store base64, signed URLs, raw file bytes, or public URLs in profile rows, logs, analytics or browser persistence. A narrow Edge Function/RPC issues a short-lived signed URL to the account owner or an authorized Admin reviewer only. Storage RLS must deny Client access to all credential files, including assigned Provider files. Upload completion means `document_uploaded`, never `verified`.
 
-The Client case view should receive a narrow server projection such as `{ credential_type_label, verification_badge: 'Verified by LUCID' }` for the assigned Provider only when the credential is active, unexpired, verified, and linked to the requested service. Do not return certificate number, issuer contact details, document key/URL, unrelated credentials, or a Provider directory. When no suitable verified credential exists, assignment must remain possible and the case projection should return no badge.
+The Client case view should receive a narrow server projection such as `{ credential_type_label, verification_badge: 'Verified by Lucidkonnect' }` for the assigned Provider only when the credential is active, unexpired, verified, and linked to the requested service. Do not return certificate number, issuer contact details, document key/URL, unrelated credentials, or a Provider directory. When no suitable verified credential exists, assignment must remain possible and the case projection should return no badge.
 
 The frontend boundary is `services.credentials.listTypes`, `uploadEvidence`, and `createEvidenceLink`, plus `services.operations.reviewCredential`. These currently return `BACKEND_OPERATION_NOT_IMPLEMENTED`; wire them only after the lookup tables, private bucket, RLS and audited review function exist. Admin review requires a reason for approval or rejection. Add DB tests for owner upload/read, Client denial, Admin signed-link access, forged verified status rejection, expiry, service mismatch, and audit immutability.
 
@@ -143,7 +143,7 @@ The current SQL files are historic drafts and may encode an older workflow. Reco
 Gateway is not selected in this repository. Before implementation, the company must choose a licensed provider available in Ghana and approve settlement, chargeback, refund, split, payout, fee, webhook retry and reconciliation policy. Do not hardcode provider bank codes or fee percentages in frontend code.
 
 1. Provider submits final bill. Server calculates the customer payable amount and any platform/Inspector charges from an approved versioned fee policy. Show the breakdown before checkout.
-2. Client accepts; Edge Function creates gateway checkout from the accepted immutable bill revision. Return hosted checkout URL/session. The client pays through that provider UI; do not collect payment credentials in LUCID forms.
+2. Client accepts; Edge Function creates gateway checkout from the accepted immutable bill revision. Return hosted checkout URL/session. The client pays through that provider UI; do not collect payment credentials in Lucidkonnect forms.
 3. Gateway webhook verifies signature, idempotency and amount/currency/reference against server bill. Only then mark payment paid, append balanced ledger entries, issue receipt, and notify involved accounts.
 4. Payout onboarding Edge Function creates or updates a connected payout account and returns a hosted URL. `PayoutSetupPanel.jsx` calls `finance.createPayoutOnboardingLink()` and reads `finance.getPayoutStatus()`. Provider/Inspector app displays status and masked destination only. Webhook updates readiness; browser cannot mark it active.
 5. A payout request/automated payout is allowed only for a verified eligible account and sufficient ledger payable. Server initiates transfer, records idempotency, reconciles webhook and exposes failure/retry state. No frontend success toast until confirmed state is returned.
@@ -201,7 +201,7 @@ Appeal submission is available to suspended/closed holders from Account Settings
 - No-Inspector path captures Client consent exactly once and allows Provider assignment/work without a second consent form.
 - Final bill rejection retains the original submission; each resubmission is versioned. Extra work cannot begin without recorded Client approval.
 - Gateway fake/duplicate/invalid-signature/amount-mismatch webhooks do not mark a bill paid. A valid webhook is idempotent and creates balanced ledger postings and one receipt.
-- Payout status is provider-webhook owned; raw account credentials do not appear in browser storage, database, logs, analytics or network payloads to LUCID APIs.
+- Payout status is provider-webhook owned; raw account credentials do not appear in browser storage, database, logs, analytics or network payloads to Lucidkonnect APIs.
 - Optional review can be skipped and does not keep a paid case open.
 - Every profile/private contact, notification preference, appeal, policy action, media file and receipt respects role-specific visibility and retention.
 

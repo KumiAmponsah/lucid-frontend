@@ -1,4 +1,6 @@
+import { getAppUrl } from '../../utils/appUrl.js';
 import { supabase } from '../supabaseClient.js';
+import { LAUNCH_SERVICES, getCategoryNameForService } from '../../data/catalog/launchServices.js';
 import { normalizeWorkflowRole } from './workflowRoles.js';
 
 const unsupported = feature => ({
@@ -8,215 +10,196 @@ const unsupported = feature => ({
 
 const normalizeRole = normalizeWorkflowRole;
 
+// Throws when an upload fails, so image data is never written into a database column by mistake.
 const uploadBase64Image = async (base64Str, bucket, userId) => {
   if (!base64Str || !base64Str.startsWith('data:image')) return base64Str;
-  try {
-    const res = await fetch(base64Str);
-    const blob = await res.blob();
-    const fileExt = blob.type.split('/')[1] || 'jpeg';
-    const fileName = `${userId}-${Date.now()}.${fileExt}`;
-    const filePath = `${userId}/${fileName}`;
+  const blob = await (await fetch(base64Str)).blob();
+  const fileExt = blob.type.split('/')[1] || 'jpeg';
+  const filePath = `${userId}/${crypto.randomUUID()}.${fileExt}`;
 
-    const { error: uploadError } = await supabase.storage.from(bucket).upload(filePath, blob, { upsert: true });
-    if (uploadError) throw uploadError;
+  const { error } = await supabase.storage.from(bucket).upload(filePath, blob);
+  if (error) throw new Error(`A photo could not be uploaded, so nothing was saved. ${error.message}`);
+  return supabase.storage.from(bucket).getPublicUrl(filePath).data.publicUrl;
+};
 
-    const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
-    return data.publicUrl;
-  } catch (err) {
-    console.error('Image upload failed:', err);
-    return base64Str;
+// Photos and voice messages live in a private folder for each conversation.
+const MESSAGE_FILES = 'message-files';
+const FILE_LABELS = { image: 'Photo', audio: 'Voice message' };
+const FILE_EXTENSIONS = { 'image/jpeg': 'jpg', 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg' };
+const MAX_MESSAGE_FILE_BYTES = 5 * 1024 * 1024;
+
+const throwOnError = ({ data, error }) => {
+  if (error) throw error;
+  return data;
+};
+
+const asSingle = value => (Array.isArray(value) ? value[0] : value) || {};
+const serviceIdsForCategories = categories => LAUNCH_SERVICES
+  .filter(service => (categories || []).includes(service.categoryName))
+  .map(service => service.id);
+
+// The cases table has no confirmed columns for these answers yet. Keep them with the
+// description so staff can see them instead of losing them on submission.
+const describeRequest = payload => {
+  const extras = [
+    payload.constructionWorkType && `Type of construction work: ${payload.constructionWorkType}`,
+    payload.urgency === 'urgent' && 'Urgency: as soon as possible',
+    (payload.alternateDate || payload.alternateTime) && `Alternate time: ${[payload.alternateDate, payload.alternateTime].filter(Boolean).join(' at ')}`,
+    payload.preferVerifiedCredential && 'Preference: a Provider with a verified credential',
+  ].filter(Boolean);
+  return extras.length ? `${payload.description}\n\n${extras.join('\n')}` : payload.description;
+};
+
+// The database decides which details each person may see. Pages never read the request tables directly.
+const toCase = row => ({
+  ...row,
+  category: getCategoryNameForService(row.service),
+  serviceId: LAUNCH_SERVICES.find(service => service.name === row.service)?.id || null,
+});
+
+const STAFF_CONVERSATIONS = ['client-admin', 'provider-admin', 'inspector-admin'];
+const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+// Pages link to a conversation by thread id, by case id, or as "client-admin:<case id>".
+// Messages are stored by thread id, so find the thread before reading or sending.
+const findThread = async (reference, { role, userId }) => {
+  const [prefix, suffix] = String(reference).includes(':') ? String(reference).split(':') : [null, reference];
+  if (!UUID_PATTERN.test(suffix)) return null;
+  // Only conversations with Lucidkonnect staff exist so far. Never send an Inspector's message elsewhere.
+  if (prefix && !STAFF_CONVERSATIONS.includes(prefix)) return null;
+  const isAdmin = normalizeRole(role) === 'admin';
+  const query = () => {
+    const threads = supabase.from('case_threads').select('id, case_id, client_id');
+    return isAdmin ? threads : threads.eq('client_id', userId);
+  };
+  if (!prefix) {
+    const direct = throwOnError(await query().eq('id', suffix).maybeSingle());
+    if (direct) return direct;
   }
+  const matches = throwOnError(await query().eq('case_id', suffix).order('created_at', { ascending: true })) || [];
+  if (!isAdmin) return matches[0] || null;
+  const caseRow = (throwOnError(await supabase.rpc('lk_cases', { p_case: suffix })) || [])[0];
+  const participant = { 'provider-admin': caseRow?.assignedProviderId, 'inspector-admin': caseRow?.assignedInspectorId }[prefix] ?? (prefix && prefix !== 'client-admin' ? null : caseRow?.client_id);
+  return matches.find(thread => thread.client_id === participant) || null;
+};
+
+// Update, remove and add in place, so a failed save never leaves the account without its saved records.
+const saveAddresses = async (userId, locations) => {
+  const table = () => supabase.from('saved_addresses');
+  const existing = new Set((throwOnError(await table().select('id').eq('user_id', userId)) || []).map(row => row.id));
+  const toRow = location => ({
+    user_id: userId,
+    label: location.label,
+    region: location.region,
+    city: location.city,
+    area: location.area,
+    address: location.address,
+    access_notes: location.accessNotes,
+    is_default: Boolean(location.isDefault),
+  });
+  // Non-default rows first, so two rows are never the default at the same time.
+  const kept = locations.filter(location => existing.has(location.id)).sort((a, b) => Number(Boolean(a.isDefault)) - Number(Boolean(b.isDefault)));
+  for (const location of kept) throwOnError(await table().update(toRow(location)).eq('id', location.id).eq('user_id', userId));
+  const added = locations.filter(location => !existing.has(location.id));
+  if (added.length) throwOnError(await table().insert(added.map(toRow)));
+  const keptIds = new Set(kept.map(location => location.id));
+  const removed = [...existing].filter(id => !keptIds.has(id));
+  if (removed.length) throwOnError(await table().delete().eq('user_id', userId).in('id', removed));
+};
+
+// An unchanged credential is left alone, so saving a profile does not undo a staff verification.
+const saveCredentials = async (userId, credentials) => {
+  const table = () => supabase.from('credentials');
+  const existing = new Map((throwOnError(await table().select('*').eq('user_id', userId)) || []).map(row => [row.id, row]));
+  const same = (left, right) => String(left ?? '') === String(right ?? '');
+  for (const credential of credentials) {
+    const row = {
+      credential_type_id: credential.credentialTypeId,
+      service_id: credential.serviceId || null,
+      issuer: credential.issuer,
+      level: credential.level,
+      certificate_number: credential.certificateNumber,
+      issued_year: credential.issuedYear,
+      expires_at: credential.expiresAt || null,
+      evidence_object_key: credential.evidenceObjectKey || null,
+    };
+    const current = existing.get(credential.id);
+    if (current && Object.entries(row).every(([key, value]) => same(current[key], value))) continue;
+    const verification_status = row.evidence_object_key ? 'document_uploaded' : 'self_declared';
+    throwOnError(current
+      ? await table().update({ ...row, verification_status }).eq('id', credential.id).eq('user_id', userId)
+      : await table().insert({ ...row, id: credential.id, user_id: userId, verification_status }));
+  }
+  const keptIds = new Set(credentials.map(credential => credential.id));
+  const removed = [...existing.keys()].filter(id => !keptIds.has(id));
+  if (removed.length) throwOnError(await table().delete().eq('user_id', userId).in('id', removed));
+};
+
+// Runs the "paystack" function on Supabase and returns its own message when it refuses.
+const callPaystack = async body => {
+  const { data, error } = await supabase.functions.invoke('paystack', { body });
+  if (!error) return { data, error: null };
+  const answer = await error.context?.json?.().catch(() => null);
+  return { data: null, error: { message: answer?.error || 'The payment service could not be reached. Please try again, or message us.' } };
 };
 
 export const createLiveWorkflowService = () => {
   const cases = {
-    async create(payload, { role, userId }) {
+    async create(payload, { userId }) {
       if (!userId) return { data: null, error: { message: 'You must be signed in to submit a request.' } };
-
-      try {
-        const { data: caseData, error: caseError } = await supabase
-          .from('managed_service_cases')
-          .insert({
-            client_id: userId,
-            service_name: payload.service,
-            description: payload.description,
-            status: 'submitted', 
-            preferred_date: payload.preferredDate || null,
-            preferred_time: payload.preferredTime || null,
-            suggested_range_min: payload.clientRange?.min || null,
-            suggested_range_max: payload.clientRange?.max || null,
-            currency: payload.clientRange?.currency || 'GHS',
-          })
-          .select('id')
-          .single();
-
-        if (caseError) throw caseError;
-
-        try {
-          const { error: privateError } = await supabase
-            .from('request_private_details')
-            .insert({
-              request_id: caseData.id,
-              region: payload.region,
-              city: payload.city,
-              area: payload.serviceLocation?.area,
-              street_address: payload.serviceLocation?.address,
-              landmark: payload.serviceLocation?.landmark,
-              postal_code: payload.serviceLocation?.postalCode,
-              access_notes: payload.serviceLocation?.accessNotes,
-              contact_name: payload.requestContact?.name,
-              contact_phone: payload.requestContact?.phone,
-              contact_email: payload.requestContact?.email,
-              contact_preference: payload.requestContact?.preference
-            });
-          if (privateError) console.warn("Could not save private details:", privateError);
-        } catch (privateCatch) {
-          console.warn("Failed to insert private details:", privateCatch);
-        }
-
-        try {
-          const { data: threadData, error: threadError } = await supabase
-            .from('case_threads')
-            .insert({ case_id: caseData.id, client_id: userId })
-            .select('id')
-            .single();
-
-          if (!threadError && threadData) {
-            await supabase.from('case_messages').insert({
-              thread_id: threadData.id,
-              sender_id: userId, 
-              sender_role: 'admin',
-              body: `Hello! We have received your request for a ${payload.service}. A member of our LUCID team is reviewing the details and will reach out shortly to coordinate the next steps. You can reply to this message if you need to add anything.`,
-            });
-          }
-        } catch (msgCatch) {
-          console.warn("Failed to create auto-message thread:", msgCatch);
-        }
-
-        return { data: { id: caseData.id }, error: null };
-
-      } catch (error) {
-        console.error("Case creation failed:", error);
-        return { data: null, error: { message: error.message || 'Failed to submit the request.' } };
-      }
-    },
-    
-    async listForRole({ role, userId, filters = {} }) {
-      const normalized = normalizeRole(role);
-      let query = supabase
-        .from('managed_service_cases')
-        .select('id, service_name, description, status, suggested_range_min, suggested_range_max, currency, preferred_date, preferred_time, created_at, client_id')
-        .neq('status', 'draft')
-        .order('created_at', { ascending: false });
-
-      if (normalized === 'client') query = query.eq('client_id', userId);
-      if (filters.status) query = query.eq('status', filters.status);
-      if (filters.statuses?.length) query = query.in('status', filters.statuses);
-
-      if (normalized === 'provider') return { data: [], error: null };
-      const { data, error } = await query;
+      const { data, error } = await supabase.rpc('lk_submit_request', { p: {
+        service: payload.service,
+        description: describeRequest(payload),
+        preferredDate: payload.preferredDate,
+        preferredTime: payload.preferredTime,
+        rangeMin: payload.clientRange?.min,
+        rangeMax: payload.clientRange?.max,
+        currency: payload.clientRange?.currency,
+        region: payload.region,
+        city: payload.city,
+        ...payload.serviceLocation,
+        contactName: payload.requestContact?.name,
+        contactPhone: payload.requestContact?.phone,
+        contactEmail: payload.requestContact?.email,
+        contactPreference: payload.requestContact?.preference,
+      } });
       return { data, error };
     },
-    
-    async get(caseId, { role, userId }) {
-      const normalized = normalizeRole(role);
-      if (normalized === 'provider') return unsupported('Provider case details');
-      if (!['client', 'inspector', 'admin'].includes(normalized) || !userId) return { data: null, error: { code: 'NOT_AUTHORIZED', message: 'This case is not available to this account.' } };
-      
-      let query = supabase.from('managed_service_cases').select('*').eq('id', caseId);
-      if (normalized === 'client') query = query.eq('client_id', userId);
-      const { data, error } = await query.single();
-      return { data, error };
-    },
-    
-    // ... (keep imports and other functions the same up to `cases`)
 
-    async apply(caseId, { role, userId, action, payload }) {
-      try {
-        if (action === 'offer_provider') {
-          const { error: updateError } = await supabase
-            .from('managed_service_cases')
-            .update({ 
-              status: 'offer_sent',
-              assigned_provider_id: payload.providerId 
-            })
-            .eq('id', caseId);
-
-          if (updateError) throw updateError;
-
-          const { data: caseDetails } = await supabase
-            .from('managed_service_cases')
-            .select('service_name, description')
-            .eq('id', caseId)
-            .single();
-
-          const serviceName = caseDetails?.service_name || 'Service';
-          const jobDescription = caseDetails?.description || 'No description provided.';
-
-          // CRITICAL FIX: Find an existing thread for this Admin/Provider relationship
-          // Instead of creating a new one, we look for ANY thread where the provider is the client_id.
-          let { data: existingThread } = await supabase
-            .from('case_threads')
-            .select('id')
-            .eq('client_id', payload.providerId)
-            .limit(1)
-            .maybeSingle();
-
-          let threadId = existingThread?.id;
-
-          // If no thread exists (first time chatting), create one
-          if (!threadId) {
-            const { data: newThread, error: threadError } = await supabase
-              .from('case_threads')
-              .insert({ 
-                case_id: caseId, 
-                client_id: payload.providerId 
-              })
-              .select('id')
-              .single();
-
-            if (threadError) throw threadError;
-            threadId = newThread.id;
-          }
-
-          // Send the automated message to the (now existing) thread
-          if (threadId) {
-            const jobDetailsMessage = `**New Job Assignment**\n\n**Service:** ${serviceName}\n**Scope of Work:** ${jobDescription}\n\nPlease review these details. You can reply to this message if you need more information, or call LUCID Admin directly to discuss.`;
-            
-            await supabase.from('case_messages').insert({
-              thread_id: threadId,
-              sender_id: userId, 
-              sender_role: 'admin',
-              body: jobDetailsMessage
-            });
-          }
-
-          return { data: { id: caseId, status: 'offer_sent' }, error: null };
-        }
-
-        return unsupported(`Workflow action: ${action}`);
-      } catch (error) {
-        console.error("Apply action failed:", error);
-        return { data: null, error };
-      }
+    async listForRole({ role, userId }) {
+      if (!userId) return { data: [], error: null };
+      const { data, error } = await supabase.rpc('lk_cases');
+      if (error) return { data: null, error };
+      return { data: (data || []).filter(row => row.viewer === normalizeRole(role)).map(toCase), error: null };
     },
 
-// ... (keep the rest of the file the same)
-    
-    async searchProviderCandidates({ caseId, role, userId }) {
+    async get(caseId) {
+      const notFound = { data: null, error: { code: 'NOT_AUTHORIZED', message: 'This request is not available to your account.' } };
+      if (!UUID_PATTERN.test(caseId)) return notFound;
+      const { data, error } = await supabase.rpc('lk_cases', { p_case: caseId });
+      if (error) return { data: null, error };
+      return data?.length ? { data: toCase(data[0]), error: null } : notFound;
+    },
+
+    async apply(caseId, { action, payload }) {
+      const { data, error } = await supabase.rpc('lk_case_action', { p_case: caseId, p_action: action, p: payload || {} });
+      if (error) return { data: null, error };
+      return { data: data.service ? toCase(data) : data, error: null };
+    },
+
+    async searchProviderCandidates() {
       const { data: providers, error: provError } = await supabase
         .from('profiles')
         .select(`
           *,
-          provider_profiles (*)
+          provider_profiles!provider_profiles_user_id_fkey (*)
         `)
-        .eq('role', 'provider')
         .eq('is_active', true);
 
       if (provError) return { data: null, error: provError };
 
-      const formattedProviders = (providers || []).map(p => {
-        const profile = p.provider_profiles || {};
+      const formattedProviders = (providers || []).filter(p => normalizeRole(p.role) === 'provider').map(p => {
+        const profile = asSingle(p.provider_profiles);
         return {
           id: p.id,
           displayName: `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Provider',
@@ -225,12 +208,13 @@ export const createLiveWorkflowService = () => {
           homeCity: p.city || profile.location || '',
           region: p.state || profile.region || '',
           categories: profile.categories || [],
-          serviceIds: profile.categories || [],
+          serviceIds: serviceIdsForCategories(profile.categories),
           availability: profile.schedule_status || 'Available',
           assignmentCapacity: profile.assignment_capacity || 'Open',
-          distanceKm: 10, 
-          withinDefaultRadius: true,
-          averageRating: 5.0, 
+          // Unknown until real locations and reviews are connected. Do not substitute estimates.
+          distanceKm: null,
+          withinDefaultRadius: null,
+          averageRating: null,
           reviewCount: 0,
           credentials: []
         };
@@ -239,8 +223,6 @@ export const createLiveWorkflowService = () => {
       return { data: formattedProviders, error: null };
     },
     
-    async listInspectorPrincipals() { return unsupported('Inspector assignments'); },
-    async searchEligible() { return unsupported('Inspector search and assignment'); },
   };
 
   const messages = {
@@ -255,7 +237,6 @@ export const createLiveWorkflowService = () => {
           case_id, 
           client_id,
           created_at,
-          managed_service_cases ( service_name ),
           case_messages ( body, created_at, sender_role )
         `)
         .order('created_at', { ascending: false });
@@ -264,8 +245,9 @@ export const createLiveWorkflowService = () => {
         query = query.eq('client_id', userId);
       }
 
-      const { data: threads, error } = await query;
+      const [{ data: threads, error }, caseResult] = await Promise.all([query, supabase.rpc('lk_cases')]);
       if (error) return { data: null, error };
+      const casesById = new Map((caseResult.data || []).map(row => [row.id, row]));
 
       const clientIds = [...new Set((threads || []).map(t => t.client_id).filter(Boolean))];
       let profilesMap = {};
@@ -296,8 +278,9 @@ export const createLiveWorkflowService = () => {
           id: thread.id,
           caseId: thread.case_id,
           clientId: thread.client_id,
-          serviceName: thread.managed_service_cases?.service_name || 'General Support',
+          serviceName: [casesById.get(thread.case_id)?.service, casesById.get(thread.case_id)?.reference].filter(Boolean).join(' · ') || 'Earlier request',
           audience: 'client-admin',
+          caseStatus: casesById.get(thread.case_id)?.status,
           participantRole: normalized === 'admin' ? (profile.role || 'client') : 'admin',
           otherUserName: actualName,
           otherUserAvatar: profile.avatar_url || null,
@@ -311,24 +294,34 @@ export const createLiveWorkflowService = () => {
       return { data: formatted, error: null };
     },
 
-    async listMessages(threadId, { role, userId }) {
-      if (!threadId || !userId) return { data: [], error: null };
+    async listMessages(reference, { role, userId }) {
+      if (!reference || !userId) return { data: [], error: null };
+      let thread;
+      try { thread = await findThread(reference, { role, userId }); }
+      catch (error) { return { data: null, error }; }
+      if (!thread) return { data: [], error: null };
+      const threadId = thread.id;
 
       const { data, error } = await supabase
         .from('case_messages')
-        .select('id, sender_role, body, created_at, sender_id')
+        .select('*')
         .eq('thread_id', threadId)
         .order('created_at', { ascending: true });
 
       if (error) return { data: null, error };
 
+      const paths = (data || []).map(msg => msg.attachment?.path).filter(Boolean);
+      const links = paths.length ? (await supabase.storage.from(MESSAGE_FILES).createSignedUrls(paths, 3600)).data || [] : [];
+      const linkFor = new Map(links.map(link => [link.path, link.signedUrl]));
+
       const formatted = (data || []).map(msg => ({
         id: msg.id,
         threadId: threadId,
-        caseId: threadId,
+        caseId: thread.case_id,
         audience: 'client-admin',
         senderRole: msg.sender_role,
-        body: msg.body,
+        body: msg.attachment && msg.body === FILE_LABELS[msg.attachment.type?.split('/')[0]] ? '' : msg.body,
+        attachment: msg.attachment ? { ...msg.attachment, url: linkFor.get(msg.attachment.path) || null } : null,
         at: msg.created_at,
         read: true,
       }));
@@ -336,17 +329,36 @@ export const createLiveWorkflowService = () => {
       return { data: formatted, error: null };
     },
 
-    async sendMessage(threadId, { role, userId, body }) {
-      if (!threadId || !userId || !body.trim()) return { data: null, error: { message: 'Missing data' } };
+    async sendMessage(reference, { role, userId, body, file }) {
+      if (!reference || !userId || (!body.trim() && !file)) return { data: null, error: { message: 'Write a message before sending.' } };
       const normalized = normalizeRole(role);
+      let thread;
+      try { thread = await findThread(reference, { role, userId }); }
+      catch (error) { return { data: null, error }; }
+      if (!thread) return { data: null, error: { message: 'This conversation has not been opened yet. Please contact Lucidkonnect support.' } };
+      const threadId = thread.id;
+
+      let attachment;
+      if (file) {
+        const { type, size } = file.blob;
+        if (size > MAX_MESSAGE_FILE_BYTES) return { data: null, error: { message: 'This file is too large to send.' } };
+        const path = `${threadId}/${crypto.randomUUID()}.${FILE_EXTENSIONS[type] || 'bin'}`;
+        const { error: uploadError } = await supabase.storage.from(MESSAGE_FILES).upload(path, file.blob, { contentType: type });
+        if (uploadError) {
+          console.error('Message file upload failed:', uploadError);
+          return { data: null, error: { message: `The ${type.startsWith('audio/') ? 'voice message' : 'photo'} could not be sent. Check your connection and try again.` } };
+        }
+        attachment = { path, type, size, ...(file.seconds && { seconds: file.seconds }) };
+      }
 
       const { data, error } = await supabase
         .from('case_messages')
         .insert({
           thread_id: threadId,
           sender_id: userId,
-          sender_role: normalized === 'admin' ? 'admin' : normalized,
-          body: body.trim()
+          sender_role: normalized,
+          body: body.trim() || FILE_LABELS[attachment.type.split('/')[0]],
+          ...(attachment && { attachment }),
         })
         .select()
         .single();
@@ -361,11 +373,13 @@ export const createLiveWorkflowService = () => {
   const finance = {
     async listEntries({ role, userId }) {
       if (!userId) return { data: [], error: null };
-      const { data, error } = await supabase
+      let query = supabase
         .from('ledger_entries')
         .select('id, case_id, type, amount, currency, status, reference, created_at')
-        .eq('user_id', userId)
         .order('created_at', { ascending: false });
+      // Staff see every entry. The database refuses anyone else's rows.
+      if (normalizeRole(role) !== 'admin') query = query.eq('user_id', userId);
+      const { data, error } = await query;
 
       if (error) return { data: null, error };
 
@@ -377,15 +391,16 @@ export const createLiveWorkflowService = () => {
         currency: entry.currency,
         status: entry.status,
         reference: entry.reference,
+        caseReference: String(entry.reference || '').match(/LK-\d{4}-\d{4,}/)?.[0] || '',
         at: entry.created_at
       }));
 
       return { data: formatted, error: null };
     },
 
-    async getEarningsSummary({ role, userId }) {
+    async getEarningsSummary({ userId }) {
       if (!userId) return { data: { thisMonth: 0, pending: 0, available: 0, paidOut: 0 }, error: null };
-      const { data, error } = await supabase.from('ledger_entries').select('amount, status, created_at').eq('user_id', userId);
+      const { data, error } = await supabase.from('ledger_entries').select('amount, status, type, created_at').eq('user_id', userId).eq('type', 'provider_payout');
       if (error) return { data: null, error };
 
       let thisMonth = 0, pending = 0, available = 0, paidOut = 0;
@@ -398,7 +413,7 @@ export const createLiveWorkflowService = () => {
         if (isThisMonth && entry.status === 'completed') thisMonth += amount;
         if (entry.status === 'pending') pending += amount;
         if (entry.status === 'available') available += amount;
-        if (entry.status === 'completed' && entry.type === 'payout') paidOut += amount;
+        if (entry.status === 'completed') paidOut += amount;
       });
 
       return { data: { thisMonth, pending, available, paidOut }, error: null };
@@ -409,7 +424,18 @@ export const createLiveWorkflowService = () => {
     async savePaymentMethod() { return unsupported('payout method updates'); },
     async removePaymentMethod() { return unsupported('payout method removal'); },
     async requestWithdrawal() { return unsupported('withdrawals'); },
-    async createPaymentCheckout() { return unsupported('Secure payment checkout'); },
+    async getBill(caseId) { return supabase.rpc('lk_bill', { p_case: caseId }); },
+    async billAction(caseId, action, payload) { return supabase.rpc('lk_bill_action', { p_case: caseId, p_action: action, p: payload }); },
+    async createPaymentCheckout({ caseId }) { return callPaystack({ action: 'start', caseId, returnTo: getAppUrl(`/lucid/cases/${caseId}`) }); },
+    async checkPayment(caseId) { return callPaystack({ action: 'check', caseId }); },
+    async getPrices() {
+      const { data, error } = await supabase.from('lk_prices').select('*').single();
+      return error ? { data: null, error } : { data: {
+        commissionPercent: data.commission_percent ?? '', commissionMinimum: data.commission_minimum ?? '',
+        inspectionFee: data.inspection_fee ?? '', onlinePayments: data.online_payments,
+      }, error: null };
+    },
+    async savePrices(values) { return supabase.rpc('lk_save_prices', { p: values }); },
 
     async getPayoutStatus({ userId }) {
       if (!userId) return { data: { status: 'not_started' }, error: null };
@@ -418,21 +444,9 @@ export const createLiveWorkflowService = () => {
       return { data: data ? { status: data.status, maskedDestination: data.masked_destination } : { status: 'not_started' }, error: null };
     },
 
-    async createPayoutOnboardingLink({ userId }) {
-      if (!userId) return { data: null, error: { message: 'Sign in required' } };
-      try {
-        const { error } = await supabase.from('payout_accounts').upsert({
-          user_id: userId,
-          status: 'verification_pending',
-          masked_destination: 'Bank ending in 1234',
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'user_id' });
-
-        if (error) throw error;
-        return { data: null, error: { message: 'Payout setup is currently in test mode. Connect Paystack to enable real onboarding.' } };
-      } catch (err) {
-        return { data: null, error: err };
-      }
+    // No record is written until a payment provider confirms a real account.
+    async createPayoutOnboardingLink() {
+      return { data: null, error: { code: 'BACKEND_OPERATION_NOT_IMPLEMENTED', message: 'Payout setup is not available yet. Lucidkonnect will let you know when you can add your account.' } };
     },
   };
 
@@ -440,16 +454,19 @@ export const createLiveWorkflowService = () => {
     async listForRole({ userId }) {
       if (!userId) return { data: [], error: null };
       const { data, error } = await supabase.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false });
-      return { data: data || [], error };
+      return {
+        data: (data || []).map(item => ({ ...item, read: Boolean(item.is_read), createdAt: item.created_at, caseId: item.metadata?.case_id || null })),
+        error,
+      };
     },
-    async markRead({ notificationId, userId }) {
+    async markRead(notificationId, { userId } = {}) {
       if (!userId || !notificationId) return { data: null, error: { message: 'Missing ID' } };
-      const { data, error } = await supabase.from('notifications').update({ read: true }).eq('id', notificationId).eq('user_id', userId);
+      const { data, error } = await supabase.from('notifications').update({ is_read: true }).eq('id', notificationId).eq('user_id', userId);
       return { data, error };
     },
     async markAllRead({ userId }) {
       if (!userId) return { data: null, error: { message: 'Missing ID' } };
-      const { data, error } = await supabase.from('notifications').update({ read: true }).eq('user_id', userId).eq('read', false);
+      const { data, error } = await supabase.from('notifications').update({ is_read: true }).eq('user_id', userId).eq('is_read', false);
       return { data, error };
     },
 
@@ -512,12 +529,29 @@ export const createLiveWorkflowService = () => {
       return { data, error };
     },
 
-    async listConsentHistory({ userId }) { return { data: [], error: null }; },
+    async listConsentHistory() { return { data: [], error: null }; },
   };
 
   const assignments = {
     async listInspectorPrincipals() { return unsupported('Inspector assignments'); },
-    async searchEligible() { return unsupported('Inspector search'); },
+    async searchEligible() {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, city, state, inspector_profiles (categories)')
+        .eq('role', 'inspector')
+        .eq('is_active', true);
+      if (error) return { data: null, error };
+      return {
+        data: (data || []).map(person => ({
+          id: person.id,
+          displayName: [person.first_name, person.last_name].filter(Boolean).join(' ') || 'Inspector',
+          homeCity: person.city || '',
+          region: person.state || '',
+          categories: asSingle(person.inspector_profiles).categories || [],
+        })),
+        error: null,
+      };
+    },
     async searchProviderCandidates(args) { return cases.searchProviderCandidates(args); },
   };
 
@@ -606,7 +640,7 @@ export const createLiveWorkflowService = () => {
   };
 
   const operations = {
-    async listDirectory({ role, userId }) {
+    async listDirectory() {
       const { data: profiles, error: profileError } = await supabase
         .from('profiles')
         .select('*')
@@ -616,6 +650,7 @@ export const createLiveWorkflowService = () => {
 
       const { data: providerProfiles } = await supabase.from('provider_profiles').select('*');
       const { data: credentials } = await supabase.from('credentials').select('*');
+      const { data: inspectorProfiles } = await supabase.from('inspector_profiles').select('user_id, categories');
 
       const formatted = (profiles || []).map(p => {
         const roleProfile = (providerProfiles || []).find(pp => pp.user_id === p.id);
@@ -647,7 +682,7 @@ export const createLiveWorkflowService = () => {
           city: p.city || roleProfile?.location || '',
           region: p.state || roleProfile?.region || '',
           profileComplete: Boolean(p.profile_complete || roleProfile?.is_profile_complete),
-          categories: roleProfile?.categories || [],
+          categories: roleProfile?.categories || (inspectorProfiles || []).find(item => item.user_id === p.id)?.categories || [],
           yearsExperience: roleProfile?.work_experience || 0,
           serviceRadiusKm: roleProfile?.service_radius_km || 0,
           skills: roleProfile?.skills || [],
@@ -657,8 +692,6 @@ export const createLiveWorkflowService = () => {
           availability: roleProfile?.schedule_status || 'Not set',
           assignmentCapacity: roleProfile?.assignment_capacity || 'Not specified',
           credentials: userCredentials,
-          caseIds: [],
-          caseCount: 0,
           payoutStatus: 'not_started',
           savedLocationCount: 0
         };
@@ -685,15 +718,13 @@ export const createLiveWorkflowService = () => {
           policyCategory: item.policy_category,
           facts: item.facts,
           policyReference: item.policy_reference,
-          notificationChannel: item.notification_channel,
-          notificationStatus: item.notification_status,
           createdAt: item.created_at
         })),
         error: null
       };
     },
 
-    async applyAccountPolicy(data, { role, userId }) {
+    async applyAccountPolicy(data) {
       const { error } = await supabase.from('policy_actions').insert({
         subject_id: data.subjectId,
         subject_name: data.subjectName,
@@ -702,15 +733,12 @@ export const createLiveWorkflowService = () => {
         policy_category: data.policyCategory,
         facts: data.facts,
         policy_reference: data.policyReference,
-        notification_channel: data.notificationChannel,
-        notification_status: 'sent'
       });
 
       if (error) return { data: null, error };
 
-      if (data.action === 'suspend' || data.action === 'close') {
-        await supabase.from('profiles').update({ is_active: false }).eq('id', data.subjectId);
-      }
+      const { data: updated, error: statusError } = await supabase.from('profiles').update({ is_active: data.action === 'reopen' }).eq('id', data.subjectId).select('id');
+      if (statusError || !updated?.length) return { data: null, error: { message: `The decision was recorded, but the account was not changed. ${statusError?.message || 'The database did not allow the change.'}` } };
 
       return { data: { success: true }, error: null };
     },
@@ -719,19 +747,15 @@ export const createLiveWorkflowService = () => {
       return { data: [], error: null };
     },
 
-    async decideAccountAppeal(appealId, { decision, reason }, { role, userId }) {
-      return unsupported('appeal decisions');
-    },
+    async decideAccountAppeal() { return unsupported('appeal decisions'); },
 
-    async submitAccountAppeal({ reason }, { role, userId }) {
-      return unsupported('account appeals');
-    },
+    async submitAccountAppeal() { return unsupported('account appeals'); },
 
     async listMyAccountAppeals() {
       return { data: [], error: null };
     },
 
-    async reviewCredential({ accountId, credentialId, decision, reason }, { role, userId }) {
+    async reviewCredential({ accountId, credentialId, decision, reason }, { userId }) {
       try {
         const { error: credError } = await supabase
           .from('credentials')
@@ -786,6 +810,12 @@ export const createLiveWorkflowService = () => {
         roleProfile = data;
         const { data: creds } = await supabase.from('credentials').select('*').eq('user_id', userId);
         credentialsList = creds || [];
+      } else if (normalized === 'inspector') {
+        const { data, error } = await supabase.from('inspector_profiles').select('*').eq('user_id', userId).maybeSingle();
+        if (error) return { data: null, error };
+        roleProfile = data;
+        const { data: creds } = await supabase.from('credentials').select('*').eq('user_id', userId);
+        credentialsList = creds || [];
       }
 
       const fullName = [baseProfile.first_name, baseProfile.last_name].filter(Boolean).join(' ') || roleProfile?.first_name || '';
@@ -825,9 +855,11 @@ export const createLiveWorkflowService = () => {
           verificationStatus: c.verification_status
         })),
 
+        ...(normalized === 'inspector' && { ...roleProfile?.details, categories: roleProfile?.categories || [], editable: true, profileComplete: Boolean(roleProfile) }),
+
         ...(normalized === 'provider' && {
           categories: roleProfile?.categories || [],
-          serviceIds: roleProfile?.categories || [],
+          serviceIds: serviceIdsForCategories(roleProfile?.categories),
           skills: roleProfile?.skills || [],
           languages: roleProfile?.languages || [],
           qualifications: roleProfile?.qualifications || [],
@@ -870,7 +902,7 @@ export const createLiveWorkflowService = () => {
         const firstName = nameParts[0] || '';
         const lastName = nameParts.slice(1).join(' ') || '';
 
-        await supabase.from('profiles').update({
+        const savedProfile = throwOnError(await supabase.from('profiles').update({
           first_name: firstName,
           last_name: lastName,
           phone_number: profile.phone,
@@ -878,10 +910,11 @@ export const createLiveWorkflowService = () => {
           state: profile.region,
           avatar_url: avatarUrl,
           profile_complete: true,
-        }).eq('id', userId);
+        }).eq('id', userId).select('id'));
+        if (!savedProfile?.length) throw new Error('Your profile could not be updated. Please contact Lucidkonnect support.');
 
         if (normalized === 'client') {
-          await supabase.from('client_profiles').upsert({
+          throwOnError(await supabase.from('client_profiles').upsert({
             user_id: userId,
             first_name: firstName,
             last_name: lastName,
@@ -890,23 +923,8 @@ export const createLiveWorkflowService = () => {
             region: profile.region,
             avatar_url: avatarUrl,
             profile_complete: true,
-          }, { onConflict: 'user_id' });
-
-          await supabase.from('saved_addresses').delete().eq('user_id', userId);
-          if (profile.serviceLocations?.length > 0) {
-            await supabase.from('saved_addresses').insert(
-              profile.serviceLocations.map(loc => ({
-                user_id: userId,
-                label: loc.label,
-                region: loc.region,
-                city: loc.city,
-                area: loc.area,
-                address: loc.address,
-                access_notes: loc.accessNotes,
-                is_default: loc.isDefault
-              }))
-            );
-          }
+          }, { onConflict: 'user_id' }));
+          await saveAddresses(userId, profile.serviceLocations || []);
         }
 
         if (normalized === 'provider') {
@@ -935,28 +953,7 @@ export const createLiveWorkflowService = () => {
 
           if (providerError) throw providerError;
 
-          await supabase.from('credentials').delete().eq('user_id', userId);
-
-          if (profile.credentials?.length > 0) {
-            const credsToInsert = profile.credentials.map(cred => {
-              return {
-                id: cred.id,
-                user_id: userId,
-                credential_type_id: cred.credentialTypeId,
-                service_id: cred.serviceId || null,
-                issuer: cred.issuer,
-                level: cred.level,
-                certificate_number: cred.certificateNumber,
-                issued_year: cred.issuedYear,
-                expires_at: cred.expiresAt || null,
-                evidence_object_key: cred.evidenceObjectKey || null,
-                verification_status: cred.verificationStatus
-              };
-            });
-
-            const { error: credError } = await supabase.from('credentials').insert(credsToInsert);
-            if (credError) throw credError;
-          }
+          await saveCredentials(userId, profile.credentials || []);
         }
 
         return { data: { success: true }, error: null };
@@ -966,7 +963,24 @@ export const createLiveWorkflowService = () => {
       }
     },
 
-    async updateInspectorWorkProfile() { return unsupported('Inspector profile updates'); },
+    async updateInspectorWorkProfile({ userId, profile }) {
+      if (!userId) return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in to save.' } };
+      try {
+        const avatarUrl = await uploadBase64Image(profile.profilePhoto, 'avatars', userId);
+        const [firstName, ...otherNames] = profile.displayName.trim().split(/\s+/);
+        const saved = throwOnError(await supabase.from('profiles').update({
+          first_name: firstName, last_name: otherNames.join(' '), phone_number: profile.phone, city: profile.homeCity,
+          state: profile.region, avatar_url: avatarUrl || null, profile_complete: true,
+        }).eq('id', userId).select('id'));
+        if (!saved?.length) throw new Error('Your profile could not be updated. Please contact Lucidkonnect support.');
+        const details = Object.fromEntries(['serviceIds', 'constructionWorkTypeIds', 'qualifications', 'availableDays', 'startTime', 'endTime', 'availability', 'presenceStatus', 'scheduleStatus', 'assignmentCapacity', 'maxActiveAssignments'].map(key => [key, profile[key]]));
+        throwOnError(await supabase.from('inspector_profiles').upsert({ user_id: userId, categories: profile.categories, details, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
+        await saveCredentials(userId, profile.credentials || []);
+        return await profiles.getForRole({ role: 'inspector', userId });
+      } catch (error) {
+        return { data: null, error: { message: error.message || 'Your profile could not be saved.' } };
+      }
+    },
     async updatePayoutOnboardingState() { return unsupported('payout onboarding state changes'); },
     async listMyPrivacyRequests() { return unsupported('privacy requests'); },
     async submitPrivacyRequest() { return unsupported('privacy requests'); },
@@ -981,7 +995,7 @@ export const createLiveWorkflowService = () => {
   const auth = {
     async sendPasswordReset({ email }) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/lucid/update-password`,
+        redirectTo: getAppUrl('/lucid/update-password'),
       });
       return { data: { sent: !error }, error };
     },

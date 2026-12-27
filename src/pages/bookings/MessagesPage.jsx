@@ -10,16 +10,13 @@ import { MessageCircle } from 'lucide-react';
 import { ChatSkeleton } from '../../app/components/RouteSkeletons.jsx';
 import { useWorkflowActor, useWorkflowServices } from '../../contexts/WorkflowModeContext.jsx';
 
-const ROLE_LABELS = { admin: 'LUCID Admin / HR', client: 'Client', provider: 'Service Provider', inspector: 'Inspector' };
+const ROLE_LABELS = { admin: 'Lucidkonnect Admin / HR', client: 'Client', provider: 'Service Provider', inspector: 'Inspector' };
 const normalizeRole = role => role === 'service_provider' ? 'provider' : role;
 
 const mapConversation = (item, role) => {
   const currentRole = normalizeRole(role);
-  const participants = item.audience.split('-');
-  const otherRole = participants.find(value => value !== currentRole);
-  
   const isAdmin = currentRole === 'admin';
-  const displayName = isAdmin ? (item.otherUserName || 'User') : 'LUCID Admin / HR';
+  const displayName = isAdmin ? (item.otherUserName || 'User') : 'Lucidkonnect Admin / HR';
   const displayAvatar = isAdmin ? item.otherUserAvatar : null;
 
   return { 
@@ -28,11 +25,19 @@ const mapConversation = (item, role) => {
       name: displayName, 
       avatar: displayAvatar 
     }, 
-    participantLabel: isAdmin ? ROLE_LABELS[item.participantRole] : 'LUCID Admin / HR', 
+    participantLabel: isAdmin ? ROLE_LABELS[item.participantRole] : 'Lucidkonnect Admin / HR', 
     lastMessage: { message: item.lastMessage, created_at: item.lastMessageAt }, 
     booking: { service_type: item.serviceName, service_date: 'Managed request' }, 
     workflowThread: true 
   };
+};
+
+// Case pages link by "client-admin:<case id>"; the inbox itself uses the conversation id.
+const matchesLink = (conversation, reference, role) => {
+  if (conversation.id === reference) return true;
+  const [audience, caseId] = String(reference).split(':');
+  if (!caseId || conversation.caseId !== caseId || !['client-admin', 'provider-admin', 'inspector-admin'].includes(audience)) return false;
+  return normalizeRole(role) !== 'admin' || normalizeRole(conversation.participantRole) === audience.split('-')[0];
 };
 
 const caseStatusLabel = status => String(status || 'open').replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
@@ -72,7 +77,7 @@ const Messages = () => {
         const convs = (result.data || []).map(item => mapConversation(item, actor.role));
         if (!active) return;
         setConversations(convs);
-        if (activeConversationId) { const found = convs.find(item => item.id === activeConversationId); if (found) { setSelectedConversation(found); setShowChatOnMobile(true); } }
+        if (activeConversationId) { const found = convs.find(item => matchesLink(item, activeConversationId, actor.role)); if (found) { setSelectedConversation(found); setShowChatOnMobile(true); } }
       } catch (err) {
         console.error('Failed to load workflow conversations:', err);
         if (active) setInboxError(err.message || 'Messages are not connected for this role yet.');
@@ -125,7 +130,7 @@ const Messages = () => {
       <div className={`shrink-0 ${showChatOnMobile ? 'hidden lg:block' : ''}`}>
         <PageHeader
           title="Messages"
-          subtitle="Case conversations with LUCID and assigned team members"
+          subtitle="Case conversations with Lucidkonnect and assigned team members"
           onBack={handleBackClick}
         />
       </div>
@@ -158,7 +163,7 @@ const Messages = () => {
                       No conversations yet
                     </p>
                     <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">
-                      Chat becomes available once a booking is accepted
+                      A conversation opens when you send a request or receive a job offer
                     </p>
                   </div>
                 ) : (
@@ -207,7 +212,7 @@ const Messages = () => {
                               {conv.booking.service_type || 'Service'} · {conv.booking.service_date}
                             </p>
                           )}
-                          <p className="mt-1 truncate text-[11px] text-blue-700 dark:text-blue-300">{conv.caseId || 'LUCID support'} · {caseStatusLabel(conv.caseStatus)}</p>
+                          <p className="mt-1 truncate text-[11px] text-blue-700 dark:text-blue-300">{caseStatusLabel(conv.caseStatus)}</p>
                           <p className="mt-1 truncate text-[11px] text-gray-500 dark:text-slate-400">{conv.participantLabel}</p>
 
                         </div>

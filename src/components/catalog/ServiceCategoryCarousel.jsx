@@ -11,7 +11,7 @@ const slides = [
     title: "For Clients",
     subtitle: "Start with one clear request",
     description:
-      "Choose a service, describe the work, and share its location. LUCID reviews your request and helps clarify the details. No payment details are needed to request help.",
+      "Choose a service, describe the work, and share its location. Lucidkonnect reviews your request and helps clarify the details. No payment details are needed to request help.",
     image: requestPhoto,
     imageAlt: "Client browsing services and submitting a request",
     buttonText: "Browse services",
@@ -35,9 +35,9 @@ const slides = [
     title: "Work and payment",
     subtitle: "Review the final bill when work is done",
     description:
-      "The Provider completes the agreed work and sends a final bill. Approve any added work before it begins, then accept and pay the bill or reject it with an optional note for revision. Reviews are optional.",
+      "The Provider completes the agreed work and Lucidkonnect sends the bill. Check it, ask about anything that looks wrong, then pay.",
     image: completedBillPhoto,
-    imageAlt: "Client reviewing an itemized bill and paying through LUCID",
+    imageAlt: "Client reviewing an itemized bill and paying through Lucidkonnect",
     buttonText: "Browse services",
     gradient: "from-sky-800 via-blue-800 to-violet-900",
     category1: "/lucid/services",

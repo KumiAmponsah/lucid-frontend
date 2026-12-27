@@ -10,11 +10,13 @@ export function RecordingWaveform() {
   </div>;
 }
 
-export default function VoiceNotePlayer({ src, outgoing = false }) {
+export default function VoiceNotePlayer({ src, seconds = 0, outgoing = false }) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(seconds || 0);
+  // Some recordings do not say how long they are, so keep the length that was saved with the message.
+  const readDuration = event => { if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration); };
   const progress = duration ? currentTime / duration : 0;
   const muted = outgoing ? 'text-blue-100' : 'text-gray-500 dark:text-slate-400';
   const barsDone = outgoing ? 'bg-blue-100' : 'bg-primary';
@@ -35,8 +37,8 @@ export default function VoiceNotePlayer({ src, outgoing = false }) {
       preload="metadata"
       aria-hidden="true"
       className="hidden"
-      onLoadedMetadata={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
-      onDurationChange={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+      onLoadedMetadata={readDuration}
+      onDurationChange={readDuration}
       onTimeUpdate={event => setCurrentTime(event.currentTarget.currentTime)}
       onPlay={() => setPlaying(true)}
       onPause={() => setPlaying(false)}

@@ -1,14 +1,7 @@
-import React, { memo, useState } from "react";
+import React, { memo } from "react";
 import { motion } from "framer-motion";
 import { Link } from 'react-router-dom';
-import {
-  FaFacebook,
-  FaInstagram,
-  FaXTwitter,
-  FaYoutube,
-  FaThreads
-} from 'react-icons/fa6';
-import { ArrowRight } from 'lucide-react';
+import { TERMS_APPROVED } from '../../data/terms.js';
 import LogoMark from '../../assets/brand/Lucid-L.webp';
 import LogoHorizontalBlack from '../../assets/brand/Lucid-horizontal black.webp';
 import LogoHorizontalWhite from '../../assets/brand/Lucid-horizontal white.webp';
@@ -26,34 +19,24 @@ const staggerContainer = {
   }
 };
 
-const SOCIAL_LINKS = [
-  { Icon: FaFacebook,  to: "/lucid/", label: "Facebook" },
-  { Icon: FaInstagram, to: "/lucid/", label: "Instagram" },
-  { Icon: FaXTwitter,  to: "/lucid/", label: "Twitter" },
-  { Icon: FaYoutube,   to: "/lucid/", label: "YouTube" },
-  { Icon: FaThreads,   to: "/lucid/", label: "Threads" },
-];
-
 const NAVIGATION_LINKS = [
   { to: "/lucid/",         label: "Home" },
   { to: "/lucid/services", label: "Services" },
-  { to: "/lucid/",         label: "How it works" },
-  { to: "/lucid/",         label: "Pricing" },
-  { to: "/lucid/",         label: "Safety" },
+  { to: "/lucid/about",    label: "How it works" },
+  { to: "/lucid/help",     label: "Help and support" },
+  ...(TERMS_APPROVED ? [{ to: "/lucid/terms/client", label: "Terms" }] : []),
 ];
 
-const COMPANY_LINKS = [
-  { to: "/lucid/about",                  label: "About us" },
-  { to: "/lucid/",                       label: "Contact" },
-  { to: "/lucid/",                       label: "Jobs" },
-  { to: "/lucid/bookings",               label: "Bookings" },
-  { to: "/lucid/account",                label: "Account" },
+const ACCOUNT_LINKS = [
+  { to: "/lucid/account",  label: "My account" },
+  { to: "/lucid/cases",    label: "My requests" },
+  { to: "/lucid/messages", label: "Messages" },
 ];
 
-const LEGAL_LINKS = [
-  { to: "/lucid/", label: "Terms of use" },
-  { to: "/lucid/", label: "Privacy policy" },
-  { to: "/lucid/", label: "Cookie policy" },
+const JOIN_LINKS = [
+  { to: "/lucid/signup?role=client",    label: "Request a service" },
+  { to: "/lucid/signup?role=provider",  label: "Join as a Provider" },
+  { to: "/lucid/signup?role=inspector", label: "Join as an Inspector" },
 ];
 
 const FooterLink = memo(({ to, children }) => (
@@ -65,27 +48,7 @@ const FooterLink = memo(({ to, children }) => (
   </Link>
 ));
 
-const SocialIcon = memo(({ Icon, to, ariaLabel }) => (
-  <motion.div whileHover={{ scale: 1.15, y: -2 }} whileTap={{ scale: 0.9 }}>
-    <Link
-      to={to}
-      aria-label={ariaLabel}
-      className="inline-flex items-center justify-center w-9 h-9 rounded-full text-primary dark:text-primary-light hover:bg-primary/10 dark:hover:bg-primary/20 transition-colors"
-    >
-      <Icon size={20} />
-    </Link>
-  </motion.div>
-));
-
 const Footer = () => {
-  const [email, setEmail] = useState("");
-
-  const handleSubscribe = (e) => {
-    e.preventDefault();
-    // [API] POST /newsletter/subscribe — wire to backend when ready
-    setEmail("");
-  };
-
   return (
     <footer className="relative bg-primary dark:bg-[#0f1117] pt-10 sm:pt-24 pb-4 px-4 sm:px-6 lg:px-10 overflow-hidden">
       <motion.div
@@ -100,19 +63,14 @@ const Footer = () => {
           {/* Brand Statement */}
           <motion.div variants={fadeInUp} className="flex flex-col gap-4">
             <h2 className="text-base font-bold text-gray-900 dark:text-slate-100">
-              Lucid Ltd
+              Lucidkonnect
             </h2>
             <p className="text-sm text-gray-600 dark:text-slate-400 leading-relaxed max-w-xs">
               Connecting Ghana with trusted local service providers.
             </p>
             <p className="text-sm text-gray-600 dark:text-slate-400 leading-relaxed max-w-xs">
-              From home repairs and cleaning to auto services and construction, coordinated by LUCID.
+              From home repairs and cleaning to auto services and construction, coordinated by Lucidkonnect.
             </p>
-            <div className="flex flex-wrap items-center gap-1 mt-1">
-              {SOCIAL_LINKS.map((s, i) => (
-                <SocialIcon key={i} Icon={s.Icon} to={s.to} ariaLabel={s.label} />
-              ))}
-            </div>
           </motion.div>
 
           {/* Navigation */}
@@ -127,40 +85,28 @@ const Footer = () => {
             </div>
           </motion.nav>
 
-          {/* Company */}
+          {/* Account */}
           <motion.nav variants={fadeInUp} className="flex flex-col gap-4">
             <h2 className="text-base font-bold text-gray-900 dark:text-slate-100">
-              Company
+              Account
             </h2>
             <div className="flex flex-col gap-2.5">
-              {COMPANY_LINKS.map((link, i) => (
+              {ACCOUNT_LINKS.map((link, i) => (
                 <FooterLink key={i} to={link.to}>{link.label}</FooterLink>
               ))}
             </div>
           </motion.nav>
 
-          {/* Join Lucid */}
+          {/* Join Lucidkonnect */}
           <motion.div variants={fadeInUp} className="flex flex-col gap-4">
             <h2 className="text-base font-bold text-gray-900 dark:text-slate-100">
-              Join Lucid
+              Join Lucidkonnect
             </h2>
-            <form onSubmit={handleSubscribe} className="relative w-full max-w-sm">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="type your email"
-                className="w-full pl-4 pr-11 py-2.5 text-sm bg-gray-50 dark:bg-[#252b3b] border border-gray-200 dark:border-[#2d3748] rounded-lg text-gray-700 dark:text-slate-200 placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-primary transition-colors"
-              />
-              <button
-                type="submit"
-                aria-label="Subscribe"
-                className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-9 h-9 rounded-md bg-primary hover:bg-primary-hover text-white transition-colors"
-              >
-                <ArrowRight size={16} />
-              </button>
-            </form>
+            <div className="flex flex-col gap-2.5">
+              {JOIN_LINKS.map(link => (
+                <FooterLink key={link.to} to={link.to}>{link.label}</FooterLink>
+              ))}
+            </div>
             <p className="text-sm text-gray-600 dark:text-slate-400 leading-relaxed max-w-xs">
               Every request has a clear next step, with the people involved and service record in one place.
             </p>
@@ -174,7 +120,7 @@ const Footer = () => {
         >
           <img
             src={LogoMark}
-            alt="Lucid"
+            alt="Lucidkonnect"
             className="block md:hidden h-40 w-auto object-contain"
             width="160"
             height="160"
@@ -182,12 +128,12 @@ const Footer = () => {
           <div className="hidden md:block">
             <img
               src={LogoHorizontalBlack}
-              alt="Lucid"
+              alt="Lucidkonnect"
               className="block dark:hidden h-32 lg:h-40 w-auto object-contain"
             />
             <img
               src={LogoHorizontalWhite}
-              alt="Lucid"
+              alt="Lucidkonnect"
               className="hidden dark:block h-32 lg:h-40 w-auto object-contain"
             />
           </div>
@@ -199,19 +145,8 @@ const Footer = () => {
           className="mt-4 pt-4 border-t border-gray-100 dark:border-[#2d3748] flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
         >
           <p className="text-xs text-gray-500 dark:text-slate-500 text-center">
-            © {new Date().getFullYear()} Lucid Ltd. All rights reserved.
+            © {new Date().getFullYear()} Lucidkonnect. All rights reserved.
           </p>
-          <div className="flex items-center gap-4">
-            {LEGAL_LINKS.map((link, i) => (
-              <Link
-                key={i}
-                to={link.to}
-                className="text-xs text-gray-500 dark:text-slate-500 hover:text-primary dark:hover:text-primary-light transition-colors"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
         </motion.div>
       </motion.div>
     </footer>

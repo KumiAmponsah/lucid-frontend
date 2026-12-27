@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, BriefcaseBusiness, Download, LockKeyhole, UserRound, Wallet, CheckCircle, AlertCircle } from 'lucide-react';
 import { useWorkflowActor, useWorkflowMode, useWorkflowServices } from '../../contexts/WorkflowModeContext.jsx';
-import { supabase } from '../../services/supabaseClient.js'; 
+import { supabase } from '../../services/supabaseClient.js';
+import { getAppUrl } from '../../utils/appUrl.js';
 
 const Card = ({ to, icon: Icon, title, copy }) => <Link to={to} className="flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-primary/50 hover:shadow-sm dark:border-[#303a4c] dark:bg-[#1a1f2e]"><span className="flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-xl bg-blue-50 text-primary dark:bg-blue-950/40"><Icon size={20}/></span><span className="min-w-0"><strong className="block text-gray-900 dark:text-slate-100">{title}</strong><span className="mt-1 block text-sm text-gray-600 dark:text-slate-400">{copy}</span></span></Link>;
 
@@ -62,7 +63,7 @@ export default function AccountSettingsPage() {
     setAuthActionLoading(true);
     setAuthActionStatus({ type: '', message: '' });
     const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
-      redirectTo: `${window.location.origin}/lucid/account/settings`,
+      redirectTo: getAppUrl('/lucid/update-password'),
     });
     setAuthActionLoading(false);
     if (error) setAuthActionStatus({ type: 'error', message: error.message });
@@ -100,7 +101,7 @@ export default function AccountSettingsPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold text-gray-900 dark:text-slate-100">Private account details</h2>
-              <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Visible to you and authorized LUCID staff.</p>
+              <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Visible to you and authorized Lucidkonnect staff.</p>
             </div>
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100">Supabase Auth Connected</span>
           </div>

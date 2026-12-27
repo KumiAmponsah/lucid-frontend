@@ -1,7 +1,6 @@
 import LucidLogo from '../../assets/brand/Lucid.webp';
 
 const amountLabel = (amount, currency = 'GHS') => `${currency} ${Number(amount || 0).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const pretty = value => String(value || 'Unknown').replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 const dateLabel = value => value ? new Date(value).toLocaleString('en-GH', { dateStyle: 'medium', timeStyle: 'short' }) : 'Date unavailable';
 
 async function loadReceiptLogo() {
@@ -34,7 +33,7 @@ export async function buildReceiptPdf(item) {
   const logoWidth = Math.min(48, 13 * logo.width / logo.height);
   const logoHeight = logoWidth * logo.height / logo.width;
   doc.addImage(logo.data, 'PNG', left, 12, logoWidth, logoHeight);
-  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(90, 101, 119); doc.text('SERVICE PAYMENT RECEIPT', left, 29);
+  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(90, 101, 119); doc.text(String(item.paymentReference).startsWith('TEST-') ? 'TEST RECEIPT - NO REAL MONEY WAS PAID' : 'SERVICE PAYMENT RECEIPT', left, 29);
   doc.text(dateLabel(item.issuedAt), right, 22, { align: 'right' });
   rule(35);
   doc.setFontSize(9); doc.setTextColor(90, 101, 119); doc.text('TOTAL PAID', left + 5, 45);
@@ -44,8 +43,8 @@ export async function buildReceiptPdf(item) {
   doc.setFontSize(9); doc.setTextColor(16, 24, 40);
   let y = 78;
   const details = [
-    ['Receipt reference', item.paymentReference || item.id], ['Case', item.caseId],
-    ['Payment status', pretty(record.paymentStatus || 'issued')], ['Service', record.service || 'Service request'],
+    ['Receipt reference', item.paymentReference || item.id], ['Request', record.reference || 'Unavailable'],
+    ['Payment status', 'Paid'], ['Service', record.service || 'Service request'],
     ['Category', record.category || 'Unavailable'], ['Client', item.client || 'Client'],
     ['Provider', item.provider || 'Provider'],
   ];
@@ -57,7 +56,7 @@ export async function buildReceiptPdf(item) {
   });
   y += 3; rule(y); y += 8;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(16, 24, 40); doc.text('Payment breakdown', left, y); y += 7;
-  [['Provider work', item.providerAmount], ['Inspector service', item.inspectorAmount], ['LUCID platform charge', item.platformAmount]].forEach(([label, amount]) => {
+  [["Provider's share", item.providerAmount], ['Inspection fee', item.inspectorAmount], ['Lucidkonnect commission', item.platformAmount]].forEach(([label, amount]) => {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(52, 64, 84); doc.text(label, left, y);
     doc.text(amountLabel(amount, currency), right, y, { align: 'right' }); rule(y + 3); y += 10;
   });
@@ -69,6 +68,6 @@ export async function buildReceiptPdf(item) {
   write(`Inspector: ${record.inspectorAssignment?.inspectorName || 'Not listed'}`, left + 5, y + 14, right - left - 10);
   write(`Payment reference: ${item.paymentReference || item.id}`, left + 5, y + 21, right - left - 10);
   doc.setDrawColor(224, 229, 236); doc.line(left, 278, right, 278);
-  doc.setFontSize(8); doc.setTextColor(120, 130, 145); doc.text('LUCID service marketplace | Keep this receipt for your records', pageWidth / 2, 285, { align: 'center' });
+  doc.setFontSize(8); doc.setTextColor(120, 130, 145); doc.text('Lucidkonnect service marketplace | Keep this receipt for your records', pageWidth / 2, 285, { align: 'center' });
   return doc;
 }

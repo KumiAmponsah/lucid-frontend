@@ -5,8 +5,8 @@ import { useWorkflowActor, useWorkflowServices } from '../../contexts/WorkflowMo
 
 const ASSESSMENT_STATUSES = ['inspector_assigned', 'inspection_scheduled'];
 const REVIEW_STATUSES = ['inspection_reported'];
-const COORDINATION_STATUSES = ['scope_confirmed', 'offer_sent', 'provider_declined', 'accepted', 'work_in_progress', 'price_change_pending'];
-const PAYMENT_STATUSES = ['awaiting_client_approval', 'awaiting_payment', 'payment_failed', 'payment_delayed', 'paid'];
+const COORDINATION_STATUSES = ['provider_dispatched', 'work_in_progress'];
+const PAYMENT_STATUSES = ['work_completed', 'awaiting_client_approval', 'awaiting_payment', 'payment_failed', 'payment_delayed', 'paid'];
 const CLOSED_STATUSES = ['completed', 'cancelled', 'not_feasible', 'resolved'];
 const messageHref = (audience, caseId) => `/lucid/messages?conversation=${encodeURIComponent(`${audience}:${caseId}`)}&returnTo=${encodeURIComponent(`/lucid/cases/${caseId}`)}`;
 const formatTime = value => value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
@@ -20,15 +20,12 @@ const caseCreatedAt = record => {
 const nextStep = record => {
   if (record.status === 'inspector_assigned') return 'Set a visit time and complete the site assessment.';
   if (record.status === 'inspection_scheduled') return `Complete the visit${record.inspectionVisit?.scheduledAt ? ` scheduled for ${formatTime(record.inspectionVisit.scheduledAt)}` : ''}.`;
-  if (record.status === 'inspection_reported') return 'LUCID is reviewing your report and confirming the scope.';
-  if (record.status === 'scope_confirmed') return 'LUCID is selecting a Provider for the approved scope.';
-  if (record.status === 'offer_sent') return 'Waiting for the Provider to accept or decline.';
-  if (record.status === 'provider_declined') return 'LUCID is finding another suitable Provider.';
-  if (record.status === 'accepted') return 'Coordinate the Provider and Client schedule.';
-  if (record.status === 'work_in_progress') return 'Coordinate progress and report any safety or scope issue.';
-  if (record.status === 'price_change_pending') return 'Work is paused while the Client reviews the price change.';
+  if (record.status === 'inspection_reported') return 'Lucidkonnect is checking your report. Please stay on site for the Provider.';
+  if (record.status === 'provider_dispatched') return 'The Provider is on the way. Please stay on site until they arrive.';
+  if (record.status === 'work_in_progress') return 'Work has started. Report any safety or scope concern to Lucidkonnect.';
+  if (record.status === 'work_completed') return 'The Provider has finished. Lucidkonnect is preparing the bill.';
   if (['awaiting_client_approval', 'awaiting_payment'].includes(record.status)) return 'The Client is reviewing or paying the Provider’s bill.';
-  if (['payment_failed', 'payment_delayed'].includes(record.status)) return 'Payment needs follow-up with LUCID before completion.';
+  if (['payment_failed', 'payment_delayed'].includes(record.status)) return 'Payment needs follow-up with Lucidkonnect before completion.';
   if (record.status === 'paid') return 'Record the satisfactory completion and close the service.';
   return 'No further Inspector action is needed.';
 };
@@ -47,7 +44,7 @@ const InspectorWorkspace = ({ cases, loading, error }) => {
       <div className="mx-auto max-w-6xl space-y-6">
         <header className="flex flex-col gap-4 rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 p-4 text-white shadow-lg sm:flex-row sm:items-end sm:justify-between sm:rounded-3xl sm:p-8">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-blue-200">LUCID field team</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-blue-200">Lucidkonnect field team</p>
             <h1 className="mt-2 text-2xl font-bold sm:text-4xl">Inspector workspace</h1>
             <p className="mt-2 max-w-2xl text-sm text-blue-100 sm:text-base">Review assigned requests, plan site visits, submit assessments, and coordinate active work.</p>
           </div>
@@ -62,14 +59,14 @@ const InspectorWorkspace = ({ cases, loading, error }) => {
         <section aria-label="Inspector work summary" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
           <Stat label="Assessment due" value={assessment.length} icon={ClipboardCheck} tone="amber" />
           <Stat label="Scheduled visits" value={scheduled.length} icon={CalendarClock} />
-          <Stat label="Reports with LUCID" value={reports.length} icon={CheckCircle2} tone="green" />
+          <Stat label="Reports with Lucidkonnect" value={reports.length} icon={CheckCircle2} tone="green" />
           <Stat label="Work coordination" value={coordination.length} icon={CalendarCheck2} />
           <Stat label="Payment / completion" value={payment.length} icon={Clock3} tone="violet" className="col-span-2 xl:col-span-1" />
         </section>
 
         <InspectorCaseSection title="Assessments and site visits" description="Set or update a visit time, review the Client request, and submit findings and feasibility." items={assessment} empty="No assessments are waiting for you." actionLabel="Review and assess" icon={MapPin} loading={loading} />
-        <InspectorCaseSection title="Reports awaiting LUCID review" description="Submitted findings remain separate from the Admin-confirmed scope." items={reports} empty="No reports are waiting for review." actionLabel="Review submitted report" icon={ClipboardCheck} loading={loading} />
-        <InspectorCaseSection title="Coordination and payment follow-up" description="Open a case to message the assigned people and track work, payment, or completion status." items={[...coordination, ...payment]} empty="No active coordination or payment follow-up." actionLabel="Open shared case" icon={MessageSquareText} loading={loading} />
+        <InspectorCaseSection title="Reports awaiting Lucidkonnect review" description="Lucidkonnect checks each report before sending the Provider." items={reports} empty="No reports are waiting for review." actionLabel="Review submitted report" icon={ClipboardCheck} loading={loading} />
+        <InspectorCaseSection title="Coordination and payment follow-up" description="Follow the work after your inspection." items={[...coordination, ...payment]} empty="No active coordination or payment follow-up." actionLabel="Open shared case" icon={MessageSquareText} loading={loading} />
         <InspectorCaseSection title="Recent history" description="Recently closed or completed cases assigned to this Inspector." items={recent} empty="Completed and closed cases will appear here." actionLabel="Open case history" icon={CheckCircle2} loading={loading} />
 
       </div>
@@ -94,17 +91,15 @@ const InspectorCaseCard = ({ record, actionLabel }) => (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-gray-950 dark:text-slate-100">{record.service || record.service_name}</h3><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">{statusLabel(record.status)}</span>{record.urgency === 'urgent' && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />Urgent</span>}</div>
-        <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{record.id} · {record.category} · {record.locationSummary || 'Location details in case'}</p>
+        <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{record.reference} · {record.category} · {record.locationSummary || 'Location details in case'}</p>
         {record.inspectionVisit?.scheduledAt && <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-blue-800 dark:text-blue-200"><CalendarClock className="h-4 w-4" aria-hidden="true" />Visit: {formatTime(record.inspectionVisit.scheduledAt)}</p>}
         <p className="mt-2 text-sm text-gray-700 dark:text-slate-300">{nextStep(record)}</p>
-        <p className="mt-2 line-clamp-2 text-sm text-gray-600 dark:text-slate-400">{record.scope || record.description || 'Review the request and coordinate next steps with LUCID.'}</p>
+        <p className="mt-2 line-clamp-2 text-sm text-gray-600 dark:text-slate-400">{record.scope || record.description || 'Review the request and coordinate next steps with Lucidkonnect.'}</p>
       </div>
       <Link to={`/lucid/cases/${record.id}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover">{actionLabel} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
     </div>
     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-gray-100 pt-3 dark:border-[#303a4c]">
-      <Link to={messageHref('client-inspector', record.id)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><MessageSquareText className="h-4 w-4" aria-hidden="true" />Message Client</Link>
-      <Link to={messageHref('inspector-admin', record.id)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><MessageSquareText className="h-4 w-4" aria-hidden="true" />Message LUCID</Link>
-      {record.assignedProviderId && <Link to={messageHref('provider-inspector', record.id)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><MessageSquareText className="h-4 w-4" aria-hidden="true" />Message assigned Provider</Link>}
+      <Link to={messageHref('inspector-admin', record.id)} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><MessageSquareText className="h-4 w-4" aria-hidden="true" />Message Lucidkonnect</Link>
     </div>
   </article>
 );

@@ -2,10 +2,12 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import {
   Users, Target, Sparkles, Shield, Clock, TrendingUp, CheckCircle,
-  ArrowRight, Heart, Zap, Award, MapPin, MessageSquare, CreditCard,
+  ArrowRight, Heart, Zap, MapPin, MessageSquare, CreditCard,
   Star, Bell, BarChart2, FileText, RotateCcw, Smartphone
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { GHANA_LOCATIONS } from '../../contexts/LocationContext.jsx';
+import { LAUNCH_SERVICES } from '../../data/catalog/launchServices.js';
 import BackToTop from '../../components/shared/BackToTopButton.jsx';
 
 // ── Animation variants ────────────────────────────────────────────────────────
@@ -30,55 +32,55 @@ const FEATURES = [
     icon: FileText,
     color: 'from-blue-500 to-blue-700',
     title: 'Smart Booking System',
-    desc: 'A guided process takes each request through LUCID review, inspection, provider matching, work, client approval and payment. Clients share their needs and expected price range; LUCID coordinates the right provider.',
+    desc: 'A guided process takes each request through Lucidkonnect review, inspection, provider matching, work, client approval and payment. Clients share their needs and expected price range; Lucidkonnect coordinates the right provider.',
   },
   {
     icon: MessageSquare,
     color: 'from-violet-500 to-purple-700',
     title: 'In-App Messaging',
-    desc: 'Clients message LUCID staff and their Inspector. Providers coordinate with LUCID staff and their assigned Inspector. Separate booking threads keep each conversation with the right people.',
+    desc: 'Clients message Lucidkonnect staff and their Inspector. Providers coordinate with Lucidkonnect staff and their assigned Inspector. Separate booking threads keep each conversation with the right people.',
   },
   {
     icon: MapPin,
     color: 'from-emerald-500 to-green-700',
-    title: 'LUCID Provider Matching',
-    desc: 'LUCID uses the request, inspection findings, service area, and provider availability to find an appropriate provider. The client follows the assignment through one booking timeline.',
+    title: 'Lucidkonnect Provider Matching',
+    desc: 'Lucidkonnect uses the request, inspection findings, service area, and provider availability to find an appropriate provider. The client follows the assignment through one booking timeline.',
   },
   {
     icon: CreditCard,
     color: 'from-orange-500 to-amber-600',
     title: 'Secure Mobile Payments',
-    desc: 'The client sees the provider\'s bill, LUCID\'s percentage-based platform charge, and the total before paying in the app. Once payment is confirmed, the provider share and LUCID charge are recorded. The final commission rate will be shown before payment.',
+    desc: 'The client sees the provider\'s bill, Lucidkonnect\'s percentage-based platform charge, and the total before paying in the app. Once payment is confirmed, the provider share and Lucidkonnect charge are recorded. The final commission rate will be shown before payment.',
   },
   {
     icon: Shield,
     color: 'from-sky-500 to-cyan-700',
     title: 'Provider Verification',
-    desc: 'LUCID reviews provider qualifications and service capabilities before matching a provider to a request. Clients receive the job updates and support they need without browsing private provider accounts.',
+    desc: 'Lucidkonnect reviews provider qualifications and service capabilities before matching a provider to a request. Clients receive the job updates and support they need without browsing private provider accounts.',
   },
   {
     icon: Star,
     color: 'from-amber-400 to-yellow-600',
     title: 'Ratings & Reviews',
-    desc: 'Clients can share feedback with LUCID after a job. Feedback is connected to the booking so the team can track service quality and address concerns.',
+    desc: 'Clients can share feedback with Lucidkonnect after a job. Feedback is connected to the booking so the team can track service quality and address concerns.',
   },
   {
     icon: RotateCcw,
     color: 'from-rose-500 to-red-700',
     title: 'Cancellation Management',
-    desc: 'A client may cancel before a provider accepts without a fee. After acceptance, the documented cancellation-fee and recovery process applies. Clients can contact LUCID Admin with a question or request.',
+    desc: 'A client may cancel before a provider accepts without a fee. After acceptance, the documented cancellation-fee and recovery process applies. Clients can contact Lucidkonnect Admin with a question or request.',
   },
   {
     icon: BarChart2,
     color: 'from-teal-500 to-emerald-700',
     title: 'Provider Earnings Dashboard',
-    desc: 'Providers can review assigned work, submitted bills, LUCID\'s percentage charge, confirmed payouts, and job history from their account.',
+    desc: 'Providers can review assigned work, submitted bills, Lucidkonnect\'s percentage charge, confirmed payouts, and job history from their account.',
   },
   {
     icon: Bell,
     color: 'from-indigo-500 to-blue-700',
     title: 'Smart Notifications',
-    desc: 'Booking updates can notify clients, providers, Inspectors, and LUCID Admin when a request needs action, an offer is accepted, a bill is submitted, or payment is confirmed.',
+    desc: 'Booking updates can notify clients, providers, Inspectors, and Lucidkonnect Admin when a request needs action, an offer is accepted, a bill is submitted, or payment is confirmed.',
   },
   {
     icon: Zap,
@@ -88,27 +90,26 @@ const FEATURES = [
   },
 ];
 
-const PLATFORM_STATS = [
-  { number: '10K+', label: 'Active Providers', icon: Users },
-  { number: '50K+', label: 'Jobs Completed',   icon: CheckCircle },
-  { number: '4.8',  label: 'Average Rating',   icon: Award },
-  { number: '24/7', label: 'Support',          icon: Clock },
+const PLATFORM_FACTS = [
+  { number: LAUNCH_SERVICES.length, label: 'Services you can request', icon: FileText },
+  { number: GHANA_LOCATIONS.length, label: 'Regions you can choose from', icon: MapPin },
+  { number: 1, label: 'Team coordinating every request', icon: Users },
 ];
 
 const VALUES = [
-  { icon: Shield,     title: 'Trust & Safety',   desc: 'LUCID coordinates inspections, provider assignment, private communication, payment confirmation, and client support.',                           color: 'from-blue-500 to-blue-700' },
+  { icon: Shield,     title: 'Trust & Safety',   desc: 'Lucidkonnect coordinates inspections, provider assignment, private communication, payment confirmation, and client support.',                           color: 'from-blue-500 to-blue-700' },
   { icon: Zap,        title: 'Clear coordination', desc: 'A shared booking timeline shows each person what happens next and who is responsible for the next action.',            color: 'from-orange-500 to-amber-600' },
   { icon: Heart,      title: 'Community First',  desc: 'We create economic opportunity for skilled tradespeople while making quality services accessible to every household.', color: 'from-violet-500 to-purple-700' },
-  { icon: TrendingUp, title: 'Payment clarity',     desc: 'Review the Provider?s final bill before paying. Any added work and its cost should be approved before that work begins.',                color: 'from-teal-500 to-emerald-700' },
+  { icon: TrendingUp, title: 'Payment clarity',     desc: 'Review the Provider’s final bill before paying. Any added work and its cost should be approved before that work begins.',                color: 'from-teal-500 to-emerald-700' },
 ];
 
 const TIMELINE = [
   { year: 'Stage 1', title: 'Send a request', desc: 'Choose one of the launch services, describe the work, and share the service location.', icon: Sparkles },
-  { year: 'Stage 2', title: 'LUCID reviews details', desc: 'The Admin team may message the Client to clarify the request before coordinating the next step.', icon: TrendingUp },
+  { year: 'Stage 2', title: 'Lucidkonnect reviews details', desc: 'The Admin team may message the Client to clarify the request before coordinating the next step.', icon: TrendingUp },
   { year: 'Stage 3', title: 'Assess the site', desc: 'An Inspector is assigned when available. The Client may agree to proceed without one if none is suitable.', icon: Target },
-  { year: 'Stage 4', title: 'Assign a Provider', desc: 'LUCID selects a suitable Provider. Clients cannot browse Provider profiles or contact them directly.', icon: Users },
-  { year: 'Stage 5', title: 'Complete work and bill', desc: 'The Provider completes agreed work and sends a final bill. Added work needs the Client?s approval before it begins.', icon: CheckCircle },
-  { year: 'Stage 6', title: 'Client pays', desc: 'The Client reviews the bill and accepts payment or rejects it with an optional note. A service review is optional.', icon: Clock },
+  { year: 'Stage 4', title: 'Assign a Provider', desc: 'Lucidkonnect selects a suitable Provider. Clients cannot browse Provider profiles or contact them directly.', icon: Users },
+  { year: 'Stage 5', title: 'Complete work and bill', desc: 'The Provider completes agreed work and sends a final bill. Added work needs the Client’s approval before it begins.', icon: CheckCircle },
+  { year: 'Stage 6', title: 'Client pays', desc: 'The Client checks the bill from Lucidkonnect, then pays or asks about it.', icon: Clock },
 ];
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -133,7 +134,7 @@ const About = () => (
           className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm px-6 py-3 rounded-full border border-white/20"
         >
           <Sparkles className="w-5 h-5 text-orange-300" />
-          <span className="font-semibold text-sm">About Lucid</span>
+          <span className="font-semibold text-sm">About Lucidkonnect</span>
         </motion.div>
 
         <motion.h1 initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ duration: 0.6, delay: 0.1 }}
@@ -178,13 +179,13 @@ const About = () => (
       </div>
     </section>
 
-    {/* Stats */}
+    {/* Facts taken from the live catalogue, not estimates */}
     <section className="py-20 bg-gray-50 dark:bg-[#0f1117]">
       <div className="max-w-5xl mx-auto px-4">
-        <motion.div className="grid grid-cols-2 md:grid-cols-4 gap-8"
+        <motion.div className="grid grid-cols-1 sm:grid-cols-3 gap-8"
           initial="hidden" whileInView="visible" viewport={vp} variants={stagger}
         >
-          {PLATFORM_STATS.map((s, i) => {
+          {PLATFORM_FACTS.map((s, i) => {
             const Icon = s.icon;
             return (
               <motion.div key={i} variants={scaleIn} whileHover={{ y: -4 }}
@@ -208,15 +209,15 @@ const About = () => (
         <div className="grid md:grid-cols-2 gap-16 items-center">
           <motion.div initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp} className="space-y-6">
             <p className="text-blue-600 font-semibold text-sm uppercase tracking-widest">Our story</p>
-            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-slate-100">Why we built Lucid</h2>
+            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-slate-100">Why we built Lucidkonnect</h2>
             <p className="text-gray-600 dark:text-slate-400 text-lg leading-relaxed">
               Finding a reliable plumber, electrician, or cleaner in Accra meant asking around, hoping for referrals, and praying the person who showed up was trustworthy. Skilled tradespeople had the opposite problem — inconsistent work and no way to build a reputation.
             </p>
             <p className="text-gray-600 dark:text-slate-400 text-lg leading-relaxed">
-              Lucid connects clients and skilled providers through a managed service process. LUCID coordinates inspection, matching, communication, and payment so every participant knows what happens next.
+              Lucidkonnect connects clients and skilled providers through a managed service process. Lucidkonnect coordinates inspection, matching, communication, and payment so every participant knows what happens next.
             </p>
             <div className="flex flex-wrap gap-4 pt-2">
-              {['Credential review when submitted', 'LUCID-coordinated requests', 'Client-reviewed final bills', 'Optional service reviews'].map(t => (
+              {['Credential review when submitted', 'Lucidkonnect-coordinated requests', 'Client-reviewed final bills', 'Optional service reviews'].map(t => (
                 <div key={t} className="flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 px-4 py-2 rounded-full">
                   <CheckCircle className="w-4 h-4" />
                   <span className="text-sm font-semibold">{t}</span>
@@ -231,19 +232,19 @@ const About = () => (
             <div className="absolute -inset-4 bg-gradient-to-r from-blue-500 to-purple-500 rounded-3xl blur-lg opacity-15" />
             <div className="relative grid grid-cols-2 gap-4">
               {[
-                { label: 'Avg. Response Time', value: '28 min',  color: 'from-blue-500 to-blue-700' },
-                { label: 'Repeat Clients',     value: '67%',     color: 'from-violet-500 to-purple-700' },
-                { label: 'Provider Rating',    value: '4.8 ★',   color: 'from-orange-500 to-amber-600' },
-                { label: 'Jobs This Month',    value: '4,200+',  color: 'from-emerald-500 to-green-700' },
+                { icon: Users,       title: 'One point of contact',  text: 'Lucidkonnect staff coordinate every step.', color: 'from-blue-500 to-blue-700' },
+                { icon: Shield,      title: 'Private details',       text: 'Clients and Providers do not see each other’s contact details.', color: 'from-violet-500 to-purple-700' },
+                { icon: CheckCircle, title: 'You approve changes',   text: 'Added work needs your approval before it starts.', color: 'from-orange-500 to-amber-600' },
+                { icon: FileText,    title: 'Bill before payment',   text: 'You review the final bill before you pay.', color: 'from-emerald-500 to-green-700' },
               ].map((card, i) => (
                 <motion.div key={i} whileHover={{ y: -4 }}
                   className="bg-white dark:bg-[#252b3b] rounded-2xl p-6 shadow-lg border border-gray-100 dark:border-[#1e293b] flex flex-col gap-2"
                 >
                   <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${card.color} flex items-center justify-center mb-1`}>
-                    <Zap className="w-5 h-5 text-white" />
+                    <card.icon className="w-5 h-5 text-white" />
                   </div>
-                  <p className="text-2xl font-extrabold text-gray-900 dark:text-slate-100">{card.value}</p>
-                  <p className="text-gray-500 dark:text-slate-400 text-xs font-medium">{card.label}</p>
+                  <p className="text-lg font-bold text-gray-900 dark:text-slate-100">{card.title}</p>
+                  <p className="text-gray-500 dark:text-slate-400 text-sm">{card.text}</p>
                 </motion.div>
               ))}
             </div>
@@ -258,7 +259,7 @@ const About = () => (
         <SectionHeading
           label="Platform features"
           title="Everything you need, built in"
-          sub="Lucid isn't just a directory. Every feature is designed to make the entire job — from discovery to payment — smooth, safe, and transparent."
+          sub="Lucidkonnect isn't just a directory. Every feature is designed to make the entire job — from discovery to payment — smooth, safe, and transparent."
         />
 
         <motion.div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
@@ -284,7 +285,7 @@ const About = () => (
     {/* Core Values */}
     <section className="py-24 bg-white dark:bg-[#1a1f2e]">
       <div className="max-w-6xl mx-auto px-4">
-        <SectionHeading label="What drives us" title="Our Core Values" sub="These principles guide every product decision we make at Lucid." />
+        <SectionHeading label="What drives us" title="Our Core Values" sub="These principles guide every product decision we make at Lucidkonnect." />
         <motion.div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8"
           initial="hidden" whileInView="visible" viewport={vp} variants={stagger}
         >
@@ -308,7 +309,7 @@ const About = () => (
     {/* Timeline */}
     <section className="py-24 bg-gray-50 dark:bg-[#0f1117]">
       <div className="max-w-4xl mx-auto px-4">
-        <SectionHeading label="How it works" title="A request from start to finish" sub="LUCID coordinates the request, assessment, service assignment, work, and payment decision." />
+        <SectionHeading label="How it works" title="A request from start to finish" sub="Lucidkonnect coordinates the request, assessment, service assignment, work, and payment decision." />
 
         <div className="relative">
           <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-600 to-purple-600" />
@@ -349,12 +350,12 @@ const About = () => (
         <motion.h2 initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}
           className="text-4xl md:text-5xl font-extrabold"
         >
-          Ready to experience Lucid?
+          Ready to experience Lucidkonnect?
         </motion.h2>
         <motion.p initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}
           transition={{ delay: 0.1 }} className="text-xl text-white/70"
         >
-          Request one of seven launch services and follow each next step in one place.
+          Request one of our services and follow each next step in one place.
         </motion.p>
         <motion.div initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}
           transition={{ delay: 0.2 }} className="flex flex-wrap gap-4 justify-center"

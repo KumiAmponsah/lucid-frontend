@@ -17,5 +17,5 @@ export const CREDENTIAL_TYPE_FALLBACK = [
 ];
 
 export const CREDENTIAL_STATUS_LABELS = {
-  self_declared: 'Self-declared', document_uploaded: 'Submitted for review', verified: 'Verified by LUCID', rejected: 'Needs correction', expired: 'Expired', retired: 'Retired',
+  self_declared: 'Self-declared', document_uploaded: 'Submitted for review', verified: 'Verified by Lucidkonnect', rejected: 'Needs correction', expired: 'Expired', retired: 'Retired',
 };

@@ -59,7 +59,7 @@ const AllCategories = () => {
               {(inputProps) => (
                 <input
                   {...inputProps}
-                  type="text"
+                  type="search"
                   placeholder="Search services..."
                   className="w-full px-5 py-3 text-white outline-none text-base bg-transparent rounded-l-xl placeholder-white/60"
                 />

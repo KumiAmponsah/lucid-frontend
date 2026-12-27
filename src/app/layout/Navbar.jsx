@@ -44,10 +44,10 @@ const roleLabel = {
   provider: "Service provider account",
   service_provider: "Service provider account",
   inspector: "Inspector account",
-  admin: "LUCID operations",
-  hr: "LUCID operations",
-  operations_admin: "LUCID operations",
-  super_admin: "LUCID operations",
+  admin: "Lucidkonnect operations",
+  hr: "Lucidkonnect operations",
+  operations_admin: "Lucidkonnect operations",
+  super_admin: "Lucidkonnect operations",
 };
 
 export default function Navbar() {
@@ -83,19 +83,19 @@ export default function Navbar() {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link
             to="/lucid/"
-            aria-label="Lucid home"
+            aria-label="Lucidkonnect home"
             className="inline-flex shrink-0 items-center"
           >
             <img
               src={Logo}
-              alt="Lucid"
+              alt="Lucidkonnect"
               className="h-5 w-20 object-cover dark:hidden"
               width="80"
               height="20"
             />
             <img
               src={LogoWhite}
-              alt="Lucid"
+              alt="Lucidkonnect"
               className="hidden h-5 w-20 object-cover dark:block"
               width="80"
               height="20"
@@ -231,20 +231,20 @@ export default function Navbar() {
             <div className="mb-6 flex items-center justify-between">
               <Link
                 to="/lucid/"
-                aria-label="Lucid home"
+                aria-label="Lucidkonnect home"
                 onClick={closeMenu}
                 className="inline-flex items-center"
               >
                 <img
                   src={Logo}
-                  alt="Lucid"
+                  alt="Lucidkonnect"
                   className="h-5 w-20 object-cover dark:hidden"
                   width="80"
                   height="20"
                 />
                 <img
                   src={LogoWhite}
-                  alt="Lucid"
+                  alt="Lucidkonnect"
                   className="hidden h-5 w-20 object-cover dark:block"
                   width="80"
                   height="20"
@@ -273,7 +273,7 @@ export default function Navbar() {
             )}
 
             <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-gray-400">
-              Explore LUCID
+              Explore Lucidkonnect
             </p>
             <nav aria-label="Public pages" className="space-y-1">
               {publicLinks.map(([label, href, Icon]) => (

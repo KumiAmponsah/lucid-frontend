@@ -181,13 +181,13 @@ const FEATURE_CARDS_DATA = [
     id: 1,
     icon: Shield,
     title: "Secure & Trusted",
-    description: "LUCID reviews requests and coordinates the people involved in delivering the service."
+    description: "Lucidkonnect reviews requests and coordinates the people involved in delivering the service."
   },
   {
     id: 2,
     icon: Clock,
     title: "Quick Response",
-    description: "LUCID checks location, service fit, availability, and capacity when coordinating assignments."
+    description: "Lucidkonnect checks location, service fit, availability, and capacity when coordinating assignments."
   },
   {
     id: 3,
@@ -201,7 +201,7 @@ const PLATFORM_FEATURES_DATA = [
   {
     id: 1,
     title: "Managed request coordination",
-    description: "Submit your request once. LUCID reviews the details, clarifies anything by in-app message, and coordinates the next steps for you."
+    description: "Submit your request once. Lucidkonnect reviews the details, clarifies anything by in-app message, and coordinates the next steps for you."
   },
   {
     id: 2,
@@ -216,12 +216,12 @@ const PLATFORM_FEATURES_DATA = [
   {
     id: 4,
     title: "The Provider sends the final bill",
-    description: "After the work is complete, review the Provider's bill and accept and pay through LUCID, or reject it with an optional note so the Provider can revise it."
+    description: "After the work is complete, check the bill from Lucidkonnect. Pay through Lucidkonnect, or tell us if something looks wrong."
   },
   {
     id: 5,
     title: "Communication stays coordinated",
-    description: "Message LUCID staff and your assigned Inspector when involved. Provider profiles and direct contact details are not shown to Clients."
+    description: "Message Lucidkonnect staff and your assigned Inspector when involved. Provider profiles and direct contact details are not shown to Clients."
   },
   {
     id: 6,
@@ -244,16 +244,16 @@ const STEPS_DATA = [
     id: 2,
     num: "2",
     title: "We review the request",
-    description: "LUCID's Admin team reviews the request and messages you in the app if details need clarifying.",
+    description: "Lucidkonnect's Admin team reviews the request and messages you in the app if details need clarifying.",
     lightImage: reviewLight,
     darkImage: reviewDark,
-    imageAlt: "LUCID staff reviewing a request and clarifying details with a client",
+    imageAlt: "Lucidkonnect staff reviewing a request and clarifying details with a client",
   },
   {
     id: 3,
     num: "3",
     title: "Site assessment",
-    description: "LUCID assigns a suitable Inspector when available. If none can be assigned, you can agree once to proceed without one.",
+    description: "Lucidkonnect assigns a suitable Inspector when available. If none can be assigned, you can agree once to proceed without one.",
     lightImage: assessmentLight,
     darkImage: assessmentDark,
     imageAlt: "Inspector assessing a service site and recording observations",
@@ -265,7 +265,7 @@ const STEPS_DATA = [
     description: "Admin assigns a Provider, who must accept before starting. Without an Inspector, the Provider assesses the site and starts without another Client form. Clients do not choose or contact Providers directly.",
     lightImage: assignmentLight,
     darkImage: assignmentDark,
-    imageAlt: "LUCID coordinator assigning a work order to a service provider",
+    imageAlt: "Lucidkonnect coordinator assigning a work order to a service provider",
   },
   {
     id: 5,
@@ -280,7 +280,7 @@ const STEPS_DATA = [
     id: 6,
     num: "6",
     title: "Review the bill & pay",
-    description: "Accept and pay through LUCID, or reject the bill with an optional note for revision. Payment completes the request and makes your receipt available. Leaving a review is optional.",
+    description: "Pay through Lucidkonnect, or tell us if something looks wrong. After you pay, your receipt is on the request page.",
     lightImage: paymentLight,
     darkImage: paymentDark,
     imageAlt: "Client reviewing a bill, making payment, and optionally leaving a review",
@@ -288,8 +288,8 @@ const STEPS_DATA = [
 ];
 
 const FAQ_DATA = [
-  { id: 0, question: "Which services can I request?", answer: "LUCID currently covers plumbing, electrical work, auto mechanic services, cleaning, carpentry, construction work, and handyman services." },
-  { id: 1, question: "Can I choose or contact a Provider directly?", answer: "No. LUCID reviews your request and coordinates assignment. Provider identity and direct contact details remain private to Clients." },
+  { id: 0, question: "Which services can I request?", answer: "Lucidkonnect currently covers plumbing, electrical work, auto mechanic services, cleaning, carpentry, construction work, and handyman services." },
+  { id: 1, question: "Can I choose or contact a Provider directly?", answer: "No. Lucidkonnect reviews your request and coordinates assignment. Provider identity and direct contact details remain private to Clients." },
   { id: 2, question: "Do I need to enter payment details with my request?", answer: "No. Request submission does not collect payment details. If a Provider submits a final bill, you review it and continue to the available checkout options." },
   { id: 3, question: "Can the Provider charge more if extra work is needed?", answer: "Any added work and its cost should be shown to you for approval before that extra work starts." },
   { id: 4, question: "Do I have to leave a review?", answer: "No. Leaving a review after the service is complete is optional." },

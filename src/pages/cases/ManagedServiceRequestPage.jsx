@@ -6,6 +6,7 @@ import { ALL_CATEGORIES } from '../../data/catalog/categories.js';
 import { CONSTRUCTION_WORK_TYPES, validateLaunchServiceRequest } from '../../data/catalog/launchServices.js';
 import { GHANA_LOCATIONS } from '../../contexts/LocationContext.jsx';
 import { useNotification } from '../../contexts/NotificationContext.jsx';
+import { EMAIL_ERROR, PHONE_ERROR, isValidEmail, normalizeGhanaPhone, todayInputValue } from '../../utils/validation/contact.js';
 import { Input } from '../../components/ui';
 import { useWorkflowActor, useWorkflowMode, useWorkflowServices } from '../../contexts/WorkflowModeContext.jsx';
 
@@ -14,7 +15,7 @@ const INITIAL_FORM = {
   region: '', city: '', area: '', streetAddress: '', landmark: '', postalCode: '', accessNotes: '',
   contactName: '', contactPhone: '', contactEmail: '', contactPreference: 'phone',
   constructionWorkTypeId: '', preferVerifiedCredential: false,
-  budgetMin: '', budgetMax: '', additionalNotes: '',
+  budgetMin: '', budgetMax: '',
 };
 
 const STEPS = [
@@ -45,6 +46,7 @@ const ManagedServiceRequest = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [submittedCaseId, setSubmittedCaseId] = useState('');
+  const [reference, setReference] = useState('');
   const [savedLocations, setSavedLocations] = useState([]);
   const [selectedSavedLocation, setSelectedSavedLocation] = useState('');
 
@@ -70,6 +72,10 @@ const ManagedServiceRequest = () => {
     return category && service ? { category, service } : null;
   }, [categorySlug, serviceSlug]);
   const selectedRegion = GHANA_LOCATIONS.find(item => item.region === form.region);
+  const regionAreas = selectedRegion?.areas || [];
+  // A saved location may use an area name that is not in the list.
+  const areaOptions = form.area && !regionAreas.includes(form.area) ? [form.area, ...regionAreas] : regionAreas;
+  const today = todayInputValue();
   const selectedConstructionWorkType = CONSTRUCTION_WORK_TYPES.find(item => item.id === form.constructionWorkTypeId);
 
   const handleChange = event => {
@@ -80,7 +86,7 @@ const ManagedServiceRequest = () => {
   };
 
   const handleRegionChange = event => {
-    setForm(current => ({ ...current, region: event.target.value, area: '' }));
+    setForm(current => ({ ...current, region: event.target.value, city: '', area: '' }));
     setSelectedSavedLocation('');
     setError('');
   };
@@ -89,7 +95,7 @@ const ManagedServiceRequest = () => {
     if (currentStep === 0) {
       const serviceCheck = validateLaunchServiceRequest({ serviceId: selectedService?.service.id, constructionWorkTypeId: form.constructionWorkTypeId, preferVerifiedCredential: form.preferVerifiedCredential });
       if (!serviceCheck.valid) return serviceCheck.error || 'Choose a valid service and work type.';
-      if (!form.description.trim()) return 'Describe the issue so LUCID can review your request.';
+      if (!form.description.trim()) return 'Describe the issue so Lucidkonnect can review your request.';
       if (form.description.trim().length < 10) return 'Add a little more detail about the work you need.';
       const hasMinimum = form.budgetMin.trim() !== '';
       const hasMaximum = form.budgetMax.trim() !== '';
@@ -98,11 +104,14 @@ const ManagedServiceRequest = () => {
       if (hasMinimum !== hasMaximum || (hasMinimum && (!Number.isFinite(minimum) || !Number.isFinite(maximum) || minimum < 0 || maximum < minimum))) {
         return 'Enter both ends of the optional range, with the maximum at least the minimum, or leave both blank.';
       }
+      if ([form.preferredDate, form.alternateDate].some(date => date && date < today)) return 'Choose a date that is today or later.';
       if (form.preferredDate && form.alternateDate && form.alternateDate < form.preferredDate) return 'Choose an alternate date that is the same day or later.';
     }
     if (currentStep === 1) {
       if (!form.region || !form.city.trim() || !form.area || !form.streetAddress.trim()) return 'Complete the required service location fields.';
       if (!form.contactName.trim() || !form.contactPhone.trim()) return 'Enter a contact name and phone number.';
+      if (!normalizeGhanaPhone(form.contactPhone)) return PHONE_ERROR;
+      if (form.contactEmail.trim() && !isValidEmail(form.contactEmail)) return EMAIL_ERROR;
       if (form.contactPreference === 'email' && !form.contactEmail.trim()) return 'Enter an email address or choose another contact preference.';
     }
     return '';
@@ -137,7 +146,7 @@ const ManagedServiceRequest = () => {
     setLoading(true);
     setError('');
     try {
-      const result = await workflowServices.cases.create({
+      const request = {
         serviceId: selectedService.service.id,
         serviceSlug: selectedService.service.slug,
         constructionWorkTypeId: selectedConstructionWorkType?.id || null,
@@ -161,13 +170,15 @@ const ManagedServiceRequest = () => {
           : null,
         locationSummary: [form.city.trim(), form.region].filter(Boolean).join(', '),
         serviceLocation: { area: form.area, address: form.streetAddress.trim(), landmark: form.landmark.trim(), postalCode: form.postalCode.trim(), accessNotes: form.accessNotes?.trim() || '' },
-        requestContact: { name: form.contactName.trim(), phone: form.contactPhone.trim(), email: form.contactEmail.trim(), preference: form.contactPreference },
-      }, { role: actor.role, userId: actor.userId });
+        requestContact: { name: form.contactName.trim(), phone: normalizeGhanaPhone(form.contactPhone), email: form.contactEmail.trim(), preference: form.contactPreference },
+      };
+      const result = await workflowServices.cases.create(request, { role: actor.role, userId: actor.userId });
       if (result.error) throw result.error;
       const caseId = result.data?.id;
       if (!caseId) throw new Error('The request was not saved. Please try again.');
       setSubmittedCaseId(caseId);
-      showNotification('Your request has been sent to LUCID.', 'success');
+      setReference(result.data.reference);
+      showNotification('Your request has been sent to Lucidkonnect.', 'success');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (submitError) {
       console.error('Service request could not be submitted:', submitError);
@@ -183,7 +194,7 @@ const ManagedServiceRequest = () => {
         <div className="mx-auto max-w-xl rounded-2xl bg-white p-8 text-center shadow-sm dark:bg-[#1a1f2e]">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Service not found</h1>
           <p className="mt-2 text-gray-600 dark:text-slate-400">Choose a service from the catalog to start a request.</p>
-          <Link className="mt-6 inline-block font-semibold text-primary" to="/lucid/services">arowse services</Link>
+          <Link className="mt-6 inline-block font-semibold text-primary" to="/lucid/services">Browse services</Link>
         </div>
       </main>
     );
@@ -196,12 +207,16 @@ const ManagedServiceRequest = () => {
           <div className="flex flex-col items-center text-center">
             <CheckCircle2 className="h-14 w-14 text-emerald-500" aria-hidden="true" />
             <p className="mt-4 text-sm font-semibold text-emerald-700 dark:text-emerald-300">Request received</p>
-            <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-slate-100">LUCID will review your request</h1>
-            <p className="mt-2 text-gray-600 dark:text-slate-400">Your reference is <span className="font-semibold text-gray-900 dark:text-slate-100">{submittedCaseId.slice(-8).toUpperCase()}</span>.</p>
+            <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-slate-100">Lucidkonnect will review your request</h1>
+            <p className="mt-2 text-gray-600 dark:text-slate-400">Your reference is <span className="font-semibold text-gray-900 dark:text-slate-100">{reference}</span>.</p>
           </div>
           <div className="mt-7 rounded-xl bg-gray-50 p-4 text-sm leading-relaxed text-gray-700 dark:bg-[#252b3b] dark:text-slate-300">
-            <p><strong>What happens next:</strong> LUCID reviews the details and will message you if clarification is needed. No Provider has been assigned. You can cancel without a fee before a Provider accepts an assignment.</p>
-            <p className="mt-3">This optional range is only guidance and does not set the Provider's bill. You will see the Provider's final bill after the work is ready, before deciding whether to pay.</p>
+            <p><strong>What happens next:</strong> Lucidkonnect reviews the details and will message you if clarification is needed. No Provider has been assigned. You can cancel without a fee before a Provider accepts an assignment.</p>
+            <p className="mt-3">This optional range is only guidance and does not set the Provider's bill. Lucidkonnect sends you the final bill after the work is complete, and you can ask about it before you pay.</p>
+          </div>
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-relaxed text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-100 sm:flex-row sm:items-center sm:justify-between">
+            <p><strong>Can you show us the problem?</strong> A photo or a short voice message helps us choose the right person. You can skip this.</p>
+            <Link className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-primary px-4 text-sm font-semibold text-primary dark:text-blue-300" to={`/lucid/messages?conversation=${encodeURIComponent(`client-admin:${submittedCaseId}`)}&returnTo=${encodeURIComponent(`/lucid/cases/${submittedCaseId}`)}`}>Send a photo</Link>
           </div>
           <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center">
             <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-800 dark:border-[#394458] dark:text-slate-100" to="/lucid/cases">View my requests</Link>
@@ -226,13 +241,13 @@ const ManagedServiceRequest = () => {
         </nav>
 
         <header className="mb-6">
-          <Link to={`/lucid/services/${categorySlug}/${serviceSlug}`} className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={16} aria-hidden="true" /> aack to {selectedService.service.name}</Link>
-          <p className="mt-5 text-sm font-semibold text-primary">Request through LUCID</p>
+          <Link to={`/lucid/services/${categorySlug}/${serviceSlug}`} className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={16} aria-hidden="true" /> Back to {selectedService.service.name}</Link>
+          <p className="mt-5 text-sm font-semibold text-primary">Request through Lucidkonnect</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-gray-950 dark:text-slate-100">{selectedService.service.name}</h1>
           <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">{selectedService.category.name}</p>
           <div className="mt-4 flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm leading-relaxed text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-100">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-            <p>LUCID receives your request, reviews it, and coordinates an inspection and Provider assignment. The Provider is not selected when you submit this form.</p>
+            <p>Lucidkonnect receives your request, reviews it, and coordinates an inspection and Provider assignment. The Provider is not selected when you submit this form.</p>
           </div>
         </header>
 
@@ -241,79 +256,77 @@ const ManagedServiceRequest = () => {
         {step === 0 && <section className="rounded-2xl bg-white p-5 shadow-sm dark:bg-[#1a1f2e] sm:p-7">
           <div className="mb-5 flex items-center gap-3"><ClipboardList className="h-5 w-5 text-primary" aria-hidden="true" /><div><h2 className="text-xl font-semibold text-gray-900 dark:text-slate-100">Describe the work</h2><p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Share what needs attention and when you are available.</p></div></div>
           <label htmlFor="request-description" className="block text-sm font-medium text-gray-700 dark:text-slate-300">What issue needs attention? <span className="font-normal text-gray-500">Required</span></label>
-          <textarea id="request-description" name="description" value={form.description} onChange={handleChange} required rows={5} maxLength={4000} className={`${fieldClass} mt-2`} placeholder="Describe the issue and what you would like LUCID to arrange." />
+          <textarea id="request-description" name="description" value={form.description} onChange={handleChange} required rows={5} maxLength={4000} className={`${fieldClass} mt-2`} placeholder="Describe the issue and what you would like Lucidkonnect to arrange." />
           <p className="mt-1 text-right text-xs text-gray-500">{form.description.length}/4000</p>
-          {selectedService.service.slug === 'construction-worker' && <label htmlFor="construction-work-type" className="mt-5 block text-sm font-medium text-gray-700 dark:text-slate-300">Type of construction work <span className="font-normal text-gray-500">Required</span><select id="construction-work-type" value={form.constructionWorkTypeId} onChange={event => setForm(current => ({ ...current, constructionWorkTypeId: event.target.value }))} required className={`${fieldClass} mt-2`}><option value="">Choose the closest match</option>{CONSTRUCTION_WORK_TYPES.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}</select><span className="mt-1 block text-xs font-normal text-gray-500">This helps LUCID route the request to a suitable team.</span></label>}
-          <label className="mt-5 flex items-start gap-3 rounded-xl border border-gray-200 p-4 text-sm dark:border-[#394458]"><input type="checkbox" checked={form.preferVerifiedCredential} onChange={event => setForm(current => ({ ...current, preferVerifiedCredential: event.target.checked }))} className="mt-1 accent-blue-600"/><span><span className="font-semibold text-gray-900 dark:text-slate-100">Prefer a Provider with a relevant LUCID-verified credential</span><span className="mt-1 block text-xs font-normal text-gray-600 dark:text-slate-400">Optional preference only. It is not guaranteed and will not delay your request or assignment.</span></span></label>
+          {selectedService.service.slug === 'construction-worker' && <label htmlFor="construction-work-type" className="mt-5 block text-sm font-medium text-gray-700 dark:text-slate-300">Type of construction work <span className="font-normal text-gray-500">Required</span><select id="construction-work-type" value={form.constructionWorkTypeId} onChange={event => setForm(current => ({ ...current, constructionWorkTypeId: event.target.value }))} required className={`${fieldClass} mt-2`}><option value="">Choose the closest match</option>{CONSTRUCTION_WORK_TYPES.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}</select><span className="mt-1 block text-xs font-normal text-gray-500">This helps Lucidkonnect route the request to a suitable team.</span></label>}
+          <label className="mt-5 flex items-start gap-3 rounded-xl border border-gray-200 p-4 text-sm dark:border-[#394458]"><input type="checkbox" checked={form.preferVerifiedCredential} onChange={event => setForm(current => ({ ...current, preferVerifiedCredential: event.target.checked }))} className="mt-1 accent-blue-600"/><span><span className="font-semibold text-gray-900 dark:text-slate-100">Prefer a Provider with a relevant Lucidkonnect-verified credential</span><span className="mt-1 block text-xs font-normal text-gray-600 dark:text-slate-400">Optional preference only. It is not guaranteed and will not delay your request or assignment.</span></span></label>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label htmlFor="request-urgency" className="text-sm font-medium text-gray-700 dark:text-slate-300">When do you need help?
               <select id="request-urgency" name="urgency" value={form.urgency} onChange={handleChange} className={`${fieldClass} mt-2`}><option value="normal">Within the next few days</option><option value="urgent">As soon as possible</option></select>
             </label>
-            <Input label="Preferred date (optional)" name="preferredDate" type="date" value={form.preferredDate} onChange={handleChange} />
+            <Input label="Preferred date (optional)" name="preferredDate" type="date" min={today} value={form.preferredDate} onChange={handleChange} />
             <Input label="Preferred time (optional)" name="preferredTime" type="time" value={form.preferredTime} onChange={handleChange} />
-            <Input label="Alternate date (optional)" name="alternateDate" type="date" min={form.preferredDate || undefined} value={form.alternateDate} onChange={handleChange} />
+            <Input label="Alternate date (optional)" name="alternateDate" type="date" min={form.preferredDate || today} value={form.alternateDate} onChange={handleChange} />
             <Input label="Alternate time (optional)" name="alternateTime" type="time" value={form.alternateTime} onChange={handleChange} />
           </div>
           <div className="mt-7 border-t border-gray-100 pt-6 dark:border-[#303a4c]">
             <h3 className="font-semibold text-gray-900 dark:text-slate-100">Optional budget guidance</h3>
-            <p className="mt-1 text-sm leading-relaxed text-gray-600 dark:text-slate-400">A range can help LUCID and the Provider understand your expectations. It is not a quote, price cap, or promise you must pay. You can leave it blank; the Provider submits the final bill after the work is ready.</p>
+            <p className="mt-1 text-sm leading-relaxed text-gray-600 dark:text-slate-400">A range can help Lucidkonnect and the Provider understand your expectations. It is not a quote, price cap, or promise you must pay. You can leave it blank; the Provider submits the final bill after the work is ready.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2"><Input label="From (GHS, optional)" name="budgetMin" type="number" min="0" step="0.01" value={form.budgetMin} onChange={handleChange} /><Input label="To (GHS, optional)" name="budgetMax" type="number" min="0" step="0.01" value={form.budgetMax} onChange={handleChange} /></div>
           </div>
         </section>}
 
         {step === 1 && <section className="space-y-6">
           <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-[#1a1f2e] sm:p-7">
-            <div className="mb-5 flex items-center gap-3"><MapPin className="h-5 w-5 text-primary" aria-hidden="true" /><div><h2 className="text-xl font-semibold text-gray-900 dark:text-slate-100">Service location</h2><p className="mt-1 text-sm text-gray-600 dark:text-slate-400">LUCID uses the service area to plan a suitable inspection.</p></div></div>
+            <div className="mb-5 flex items-center gap-3"><MapPin className="h-5 w-5 text-primary" aria-hidden="true" /><div><h2 className="text-xl font-semibold text-gray-900 dark:text-slate-100">Service location</h2><p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Lucidkonnect uses the service area to plan a suitable inspection.</p></div></div>
             {savedLocations.length > 0 && <label className="mb-4 block text-sm font-medium text-gray-700 dark:text-slate-300">Use a saved location<select className={`${fieldClass} mt-2`} value={selectedSavedLocation} onChange={event => { const id = event.target.value; setSelectedSavedLocation(id); const saved = savedLocations.find(item => item.id === id); if (saved) setForm(current => ({ ...current, region: saved.region, city: saved.city, area: saved.area || '', streetAddress: saved.address || '', accessNotes: saved.accessNotes || '' })); else setForm(current => ({ ...current, region: '', city: '', area: '', streetAddress: '', accessNotes: '' })); }}><option value="">Enter another location</option>{savedLocations.map(item => <option key={item.id} value={item.id}>{item.label} · {item.city}, {item.region}</option>)}</select></label>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label htmlFor="request-region" className="text-sm font-medium text-gray-700 dark:text-slate-300">Region <span className="font-normal text-gray-500">Required</span><select id="request-region" name="region" value={form.region} onChange={handleRegionChange} required className={`${fieldClass} mt-2`}><option value="">Choose a region</option>{GHANA_LOCATIONS.map(item => <option key={item.region} value={item.region}>{item.region}</option>)}</select></label>
               <label htmlFor="request-city" className="text-sm font-medium text-gray-700 dark:text-slate-300">City or town <span className="font-normal text-gray-500">Required</span><input id="request-city" name="city" value={form.city} onChange={handleChange} required className={`${fieldClass} mt-2`} /></label>
-              <label htmlFor="request-area" className="text-sm font-medium text-gray-700 dark:text-slate-300">Area or neighbourhood <span className="font-normal text-gray-500">Required</span><select id="request-area" name="area" value={form.area} onChange={handleChange} required disabled={!selectedRegion} className={`${fieldClass} mt-2 disabled:opacity-60`}><option value="">Choose an area</option>{(selectedRegion?.areas || []).map(area => <option key={area} value={area}>{area}</option>)}</select></label>
-              <Input label="Street address" name="streetAddress" value={form.streetAddress} onChange={handleChange} required />
+              <label htmlFor="request-area" className="text-sm font-medium text-gray-700 dark:text-slate-300">Area or neighbourhood <span className="font-normal text-gray-500">Required</span><select id="request-area" name="area" value={form.area} onChange={handleChange} required disabled={!selectedRegion} className={`${fieldClass} mt-2 disabled:opacity-60`}><option value="">Choose an area</option>{areaOptions.map(area => <option key={area} value={area}>{area}</option>)}</select></label>
+              <Input label="Street address or house number" name="streetAddress" autoComplete="street-address" value={form.streetAddress} onChange={handleChange} required />
               <Input label="Nearby landmark (optional)" name="landmark" value={form.landmark} onChange={handleChange} />
-              <Input label="Postal code (optional)" name="postalCode" value={form.postalCode} onChange={handleChange} />
-              <label htmlFor="request-access-notes" className="text-sm font-medium text-gray-700 dark:text-slate-300 sm:col-span-2">Access notes (optional)<textarea id="request-access-notes" name="accessNotes" value={form.accessNotes} onChange={handleChange} maxLength={500} rows={2} className={`${fieldClass} mt-2`} placeholder="Entry instructions or the best time to visit"/></label>
+              <Input label="GhanaPostGPS address (optional)" name="postalCode" placeholder="GA-123-4567" autoComplete="off" value={form.postalCode} onChange={handleChange} />
+              <label htmlFor="request-access-notes" className="text-sm font-medium text-gray-700 dark:text-slate-300 sm:col-span-2">Access notes (optional)<textarea id="request-access-notes" name="accessNotes" value={form.accessNotes} onChange={handleChange} maxLength={2000} rows={3} className={`${fieldClass} mt-2`} placeholder="For example, the best entrance or when someone is available"/></label>
             </div>
-            <p className="mt-4 text-xs leading-relaxed text-gray-500 dark:text-slate-400">Your exact location is for LUCID’s request review and inspection coordination. Providers receive only the location details needed after an offer is accepted.</p>
+            <p className="mt-4 text-xs leading-relaxed text-gray-500 dark:text-slate-400">Your exact location is for Lucidkonnect’s request review and inspection coordination. Providers receive only the location details needed after an offer is accepted.</p>
           </div>
 
           <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-[#1a1f2e] sm:p-7">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-slate-100">Contact preference</h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">LUCID may contact you to clarify the request or coordinate an inspection.</p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Lucidkonnect may contact you to clarify the request or coordinate an inspection.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Input label="Contact name" name="contactName" value={form.contactName} onChange={handleChange} required />
-              <Input label="Contact phone" name="contactPhone" type="tel" value={form.contactPhone} onChange={handleChange} required />
-              <Input label="Contact email (optional)" name="contactEmail" type="email" value={form.contactEmail} onChange={handleChange} required={form.contactPreference === 'email'} />
+              <Input label="Contact name" name="contactName" autoComplete="name" value={form.contactName} onChange={handleChange} required />
+              <Input label="Contact phone" name="contactPhone" type="tel" inputMode="tel" autoComplete="tel" placeholder="024 123 4567" value={form.contactPhone} onChange={handleChange} required />
+              <Input label="Contact email (optional)" name="contactEmail" type="email" autoComplete="email" value={form.contactEmail} onChange={handleChange} required={form.contactPreference === 'email'} />
               <label htmlFor="contact-preference" className="text-sm font-medium text-gray-700 dark:text-slate-300">Preferred way to reach you<select id="contact-preference" name="contactPreference" value={form.contactPreference} onChange={handleChange} className={`${fieldClass} mt-2`}><option value="phone">Phone call</option><option value="text">Text message</option><option value="email">Email</option></select></label>
             </div>
-            <label htmlFor="request-notes" className="mt-4 block text-sm font-medium text-gray-700 dark:text-slate-300">Access notes for LUCID (optional)<textarea id="request-notes" name="additionalNotes" value={form.additionalNotes} onChange={handleChange} rows={3} maxLength={2000} className={`${fieldClass} mt-2`} placeholder="For example, the best entrance or when someone is available." /></label>
-            <p className="mt-2 text-right text-xs text-gray-500">{form.additionalNotes.length}/2000</p>
           </div>
         </section>}
 
         {step === 2 && <section className="space-y-6">
           <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-[#1a1f2e] sm:p-7">
             <h2 className="text-xl font-semibold text-gray-900 dark:text-slate-100">Review your request</h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Check the details before sending them to LUCID.</p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">Check the details before sending them to Lucidkonnect.</p>
             <dl className="mt-5 divide-y divide-gray-100 dark:divide-[#303a4c]">
               <ReviewRow label="Service">{selectedService.service.name} · {selectedService.category.name}</ReviewRow>
               <ReviewRow label="What needs attention">{form.description.trim()}</ReviewRow>
               <ReviewRow label="Urgency">{form.urgency === 'urgent' ? 'As soon as possible' : 'Within the next few days'}</ReviewRow>
               <ReviewRow label="Availability">Preferred: {formatSchedule(form.preferredDate, form.preferredTime)}{form.alternateDate || form.alternateTime ? ` · Alternate: ${formatSchedule(form.alternateDate, form.alternateTime)}` : ''}</ReviewRow>
               <ReviewRow label="Optional budget guidance">{form.budgetMin && form.budgetMax ? `GHS ${Number(form.budgetMin).toFixed(2)} – GHS ${Number(form.budgetMax).toFixed(2)} (non-binding)` : 'Not provided'}</ReviewRow>
-              <ReviewRow label="Service location">{[form.streetAddress, form.area, form.city, form.region, form.landmark].filter(Boolean).join(', ')}</ReviewRow>
+              <ReviewRow label="Service location">{[form.streetAddress, form.area, form.city, form.region, form.landmark, form.postalCode].filter(Boolean).join(', ')}</ReviewRow>
               <ReviewRow label="Contact">{[form.contactName, form.contactPhone, form.contactEmail, `Preferred: ${form.contactPreference}`].filter(Boolean).join(' · ')}</ReviewRow>
-              <ReviewRow label="Access notes">{form.additionalNotes.trim()}</ReviewRow>
+              <ReviewRow label="Access notes">{form.accessNotes.trim()}</ReviewRow>
             </dl>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-100">
-            <strong>Before you send:</strong> this request goes to LUCID for review. No Provider is assigned now. You can cancel without a fee before a Provider is assigned. Any budget guidance is optional and non-binding. After accepting an assignment, the Provider can start the agreed work without a quote. Added work and its cost must be approved by you before it begins. The Provider sends the final bill after the work is ready.
+            <strong>Before you send:</strong> this request goes to Lucidkonnect for review. No Provider is assigned now. You can cancel without a fee before a Provider is assigned. Any budget guidance is optional and non-binding. After accepting an assignment, the Provider can start the agreed work without a quote. Added work and its cost must be approved by you before it begins. Lucidkonnect sends you the final bill after the work is complete.
           </div>
         </section>}
 
         <form onSubmit={event => { event.preventDefault(); if (step < 2) goToNextStep(); else handleSubmit(event); }} className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-          {step === 0 ? <Link to={`/lucid/services/${categorySlug}/${serviceSlug}`} className="inline-flex min-h-11 items-center justify-center font-semibold text-primary hover:underline">aack to service</Link> : <button type="button" onClick={goToPreviousStep} disabled={loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-60 dark:border-[#394458] dark:text-slate-100 dark:hover:bg-[#1a1f2e]"><ArrowLeft size={17} aria-hidden="true" /> aack</button>}
-          {step < 2 ? <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Continue <ArrowRight size={18} aria-hidden="true" /></button> : <button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{loading ? 'Sending request…' : 'Send request to LUCID'} {!loading && <ArrowRight size={18} aria-hidden="true" />}</button>}
+          {step === 0 ? <Link to={`/lucid/services/${categorySlug}/${serviceSlug}`} className="inline-flex min-h-11 items-center justify-center font-semibold text-primary hover:underline">Back to service</Link> : <button type="button" onClick={goToPreviousStep} disabled={loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-60 dark:border-[#394458] dark:text-slate-100 dark:hover:bg-[#1a1f2e]"><ArrowLeft size={17} aria-hidden="true" /> Back</button>}
+          {step < 2 ? <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Continue <ArrowRight size={18} aria-hidden="true" /></button> : <button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{loading ? 'Sending request…' : 'Send request to Lucidkonnect'} {!loading && <ArrowRight size={18} aria-hidden="true" />}</button>}
         </form>
       </div>
     </main>

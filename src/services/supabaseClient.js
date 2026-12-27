@@ -33,9 +33,12 @@ const createStub = () => ({
     signInWithOAuth:     () => Promise.resolve({ error: missingConfigError }),
     setSession:          () => Promise.resolve({ error: missingConfigError }),
     resend:              () => Promise.resolve({ error: missingConfigError }),
+    resetPasswordForEmail: () => Promise.resolve({ error: missingConfigError }),
+    updateUser:          () => Promise.resolve({ error: missingConfigError }),
   },
   from: createUnavailableQuery,
   rpc: () => Promise.resolve({ data: null, error: missingConfigError }),
+  functions: { invoke: () => Promise.resolve({ data: null, error: missingConfigError }) },
 });
 
 export const supabase = isConfigured

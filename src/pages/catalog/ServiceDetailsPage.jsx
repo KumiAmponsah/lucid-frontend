@@ -1,4 +1,4 @@
-// Service detail page: explains the selected service and starts a LUCID-managed request.
+// Service detail page: explains the selected service and starts a Lucidkonnect-managed request.
 
 import React, { useMemo, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
@@ -67,7 +67,7 @@ const SelectedService = () => {
 
   const heroImage = svcData?.image ?? catData?.image ?? 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&auto=format';
   const heroTitle = svcData?.name ?? catData?.name ?? skill;
-  const heroSubtitle = `${catData?.name ?? 'Lucid'} · Ghana`;
+  const heroSubtitle = `${catData?.name ?? 'Lucidkonnect'} · Ghana`;
 
   return (
     <div className="min-h-screen bg-gray-100 dark:bg-[#0f1117] pb-20">
@@ -85,11 +85,11 @@ const SelectedService = () => {
       </div>
 
       <div className="container mx-auto px-6 pb-16">
-        {/* A service request goes to LUCID; provider identity stays private. */}
+        {/* A service request goes to Lucidkonnect; provider identity stays private. */}
         <section className="mb-8 flex flex-col gap-4 rounded-2xl border border-blue-100 bg-white p-5 shadow-sm dark:border-blue-900/50 dark:bg-[#1a1f2e] sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Managed by LUCID</p>
-            <h2 className="mt-1 text-xl font-bold text-gray-900 dark:text-slate-100">Let LUCID arrange this service</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Managed by Lucidkonnect</p>
+            <h2 className="mt-1 text-xl font-bold text-gray-900 dark:text-slate-100">Let Lucidkonnect arrange this service</h2>
             <p className="mt-1 max-w-2xl text-sm text-gray-600 dark:text-slate-400">
               Describe the work and location. An optional price range can guide the team, but it does not set the Provider's final bill.
             </p>
@@ -98,14 +98,14 @@ const SelectedService = () => {
             to={`/lucid/bookings/request/${categorySlug}/${serviceSlug}`}
             className="inline-flex shrink-0 items-center justify-center rounded-xl bg-primary px-5 py-3 text-center font-semibold text-white shadow-md transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1f2e]"
           >
-            Request through LUCID
+            Request through Lucidkonnect
           </Link>
         </section>
 
         <section className="rounded-2xl bg-white p-6 text-center shadow-sm dark:bg-[#1a1f2e] sm:p-10">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Your service, coordinated by LUCID</h2>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Your service, coordinated by Lucidkonnect</h2>
           <p className="mx-auto mt-3 max-w-2xl text-gray-600 dark:text-slate-400">
-            Tell LUCID what needs attention. Our team reviews the request and coordinates an Inspector when one is available. If none is suitable, you can choose whether to continue; the Provider can assess the site without another Client form. Clients do not choose or directly contact Providers. LUCID shares only the request details needed by the assigned people.
+            Tell Lucidkonnect what needs attention. Our team reviews the request and coordinates an Inspector when one is available. If none is suitable, you can choose whether to continue; the Provider can assess the site without another Client form. Clients do not choose or directly contact Providers. Lucidkonnect shares only the request details needed by the assigned people.
           </p>
         </section>
       </div>

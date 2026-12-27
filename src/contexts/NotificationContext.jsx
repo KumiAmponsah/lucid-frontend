@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
+import ConfirmDialog from '../components/shared/ConfirmDialog.jsx';
 
 // [WS] Integration point: open a WebSocket connection to ws://…/users/:id/notifications after auth.
 // On every incoming 'notification' event, call showNotification(event.message, event.type) to surface
@@ -24,6 +25,11 @@ export const useNotification = () => {
 
 export const NotificationProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
+  const [question, setQuestion] = useState(null);
+
+  // Resolves to true or false when the person answers.
+  const confirm = useCallback(request => new Promise(resolve => setQuestion({ ...request, resolve })), []);
+  const answer = value => { question.resolve(value); setQuestion(null); };
 
   // [WS] In production, trigger showNotification from a WebSocket 'notification' event listener mounted here
   const showNotification = useCallback((message, type = 'info', duration = 4000) => {
@@ -36,8 +42,9 @@ export const NotificationProvider = ({ children }) => {
   }, []);
 
   return (
-    <NotificationContext.Provider value={{ showNotification }}>
+    <NotificationContext.Provider value={{ showNotification, confirm }}>
       {children}
+      <ConfirmDialog request={question} onAnswer={answer} />
       <ToastContainer toasts={toasts} onDismiss={dismiss} />
     </NotificationContext.Provider>
   );

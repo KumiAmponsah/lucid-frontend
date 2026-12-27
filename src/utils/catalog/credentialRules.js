@@ -42,5 +42,5 @@ const TITLES = {
 
 export const projectClientCredential = (credential, serviceId) => {
   if (!isCurrentVerifiedCredential(credential, serviceId)) return null;
-  return { title: TITLES[credential.credentialTypeId] || 'Trade credential', badge: 'Verified by LUCID' };
+  return { title: TITLES[credential.credentialTypeId] || 'Trade credential', badge: 'Verified by Lucidkonnect' };
 };

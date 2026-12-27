@@ -78,7 +78,7 @@ export default function LocationPicker({ inline = false }) {
           {/* Search input */}
           <div className="p-2 border-b border-gray-100 dark:border-[#1e293b]">
             <input
-              type="text"
+              type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search locations..."
